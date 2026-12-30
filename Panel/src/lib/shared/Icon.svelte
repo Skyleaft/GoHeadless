@@ -1,6 +1,7 @@
 <script lang="ts">
 	export type IconName =
 		| 'dashboard'
+		| 'menu'
 		| 'collections'
 		| 'users'
 		| 'shield'
@@ -62,6 +63,10 @@
 		<rect width="7" height="5" x="14" y="3" rx="1" />
 		<rect width="7" height="9" x="14" y="12" rx="1" />
 		<rect width="7" height="5" x="3" y="16" rx="1" />
+	{:else if name === 'menu'}
+		<line x1="4" x2="20" y1="6" y2="6" />
+		<line x1="4" x2="20" y1="12" y2="12" />
+		<line x1="4" x2="20" y1="18" y2="18" />
 	{:else if name === 'collections' || name === 'layers'}
 		<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" />
 		<path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" />

@@ -209,20 +209,32 @@
   }
 
   .card-header {
-    padding: 1rem 1.25rem;
+    padding: 0.875rem 1rem;
     border-bottom: 1px solid var(--border);
   }
 
   .card-body {
-    padding: 1.25rem;
+    padding: 1rem;
   }
 
   .card-footer {
-    padding: 0.875rem 1.25rem;
+    padding: 0.75rem 1rem;
     border-top: 1px solid var(--border);
     background: var(--surface-alt);
     border-bottom-left-radius: var(--radius-lg);
     border-bottom-right-radius: var(--radius-lg);
+  }
+
+  @media (min-width: 640px) {
+    .card-header {
+      padding: 1rem 1.25rem;
+    }
+    .card-body {
+      padding: 1.25rem;
+    }
+    .card-footer {
+      padding: 0.875rem 1.25rem;
+    }
   }
 
   .section-title {
@@ -235,13 +247,23 @@
 
   .toast-container {
     position: fixed;
-    bottom: 1.25rem;
-    right: 1.25rem;
+    bottom: 1rem;
+    left: 1rem;
+    right: 1rem;
     z-index: 9999;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
     pointer-events: none;
+  }
+
+  @media (min-width: 640px) {
+    .toast-container {
+      bottom: 1.25rem;
+      left: auto;
+      right: 1.25rem;
+      max-width: 24rem;
+    }
   }
 
   .auth-bg {
@@ -277,16 +299,28 @@
 }
 
 @utility app-shell {
-  @apply flex min-h-screen overflow-hidden;
+  @apply flex min-h-screen;
 }
 
 @utility main-content {
-  @apply flex-1 flex flex-col min-w-0 overflow-hidden;
+  @apply flex flex-1 flex-col min-w-0;
 }
 
 @utility page-content {
   @apply flex-1 overflow-y-auto;
-  padding: 1.5rem 2rem;
+  padding: 1rem;
+}
+
+@media (min-width: 640px) {
+  .page-content {
+    padding: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page-content {
+    padding: 1.5rem 2rem;
+  }
 }
 
 /* ── Animations ───────────────────────────────────────────── */
@@ -350,11 +384,6 @@
   background: var(--border-strong);
   border-radius: 9999px;
 }
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
-}
-
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);

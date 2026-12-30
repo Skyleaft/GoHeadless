@@ -148,8 +148,8 @@
 		</PageHeader>
 
 		<!-- Toolbar -->
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<div class="relative w-full max-w-sm">
+		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<div class="relative w-full sm:max-w-sm">
 				<Icon
 					name="search"
 					size={15}

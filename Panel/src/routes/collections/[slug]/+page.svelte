@@ -3,10 +3,7 @@
 	import { collectionsApi } from '$lib/api/collections';
 	import { toast } from '$lib/stores/toast';
 	import { collectionsStore } from '$lib/stores/collections';
-	import Badge from '$lib/shared/Badge.svelte';
-	import Button from '$lib/shared/Button.svelte';
-	import Spinner from '$lib/shared/Spinner.svelte';
-	import ConfirmDialog from '$lib/shared/ConfirmDialog.svelte';
+	import { Badge, Button, ConfirmDialog, Icon, PageHeader, Spinner } from '$lib/shared';
 	import { goto } from '$app/navigation';
 	import type { Collection } from '$lib/types/collection';
 
@@ -52,25 +49,27 @@
 {#if loading}
 	<div class="py-24 flex justify-center"><Spinner /></div>
 {:else if collection}
-	<div class="gap-6 animate-fade-in max-w-3xl flex flex-col">
+	<div class="flex max-w-4xl flex-col gap-6 animate-fade-in">
 		<!-- Header -->
-		<div class="flex items-start justify-between">
-			<div class="gap-1 flex flex-col">
-				<h1 class="text-2xl font-bold" style="color: var(--text-primary)">{collection.name}</h1>
-				<code class="text-sm font-mono" style="color: var(--text-muted)">/{collection.slug}</code>
-				{#if collection.description}
-					<p class="text-sm mt-1" style="color: var(--text-secondary)">{collection.description}</p>
-				{/if}
-			</div>
-			<div class="gap-2 flex">
-				<a
-					href="/content/{slug}"
-					class="h-9 gap-1.5 rounded-lg px-4 text-sm font-medium text-white inline-flex items-center transition hover:opacity-90"
-					style="background: var(--brand)">Open Content ↗</a
-				>
-				<Button variant="danger" size="sm" onclick={() => (deleteOpen = true)}>🗑 Delete</Button>
-			</div>
-		</div>
+		<PageHeader
+			title={collection.name}
+			description={collection.description || `Schema definition for /${collection.slug}.`}
+		>
+			{#snippet actions()}
+				<Button href="/collections/{slug}/edit" variant="outline" size="sm">
+					<Icon name="edit" size={14} />
+					Edit Schema
+				</Button>
+				<Button href="/content/{slug}" variant="primary" size="sm">
+					<Icon name="external" size={14} />
+					Open Content
+				</Button>
+				<Button variant="danger" size="sm" onclick={() => (deleteOpen = true)}>
+					<Icon name="trash" size={14} />
+					Delete
+				</Button>
+			{/snippet}
+		</PageHeader>
 
 		<!-- Schema fields table -->
 		<div class="card overflow-hidden">

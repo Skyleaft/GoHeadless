@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { fade, fly } from 'svelte/transition';
 	import type { Field, FieldType } from '$lib/types/collection';
-	import Button from '$lib/shared/Button.svelte';
+	import { Button, Icon, MOTION } from '$lib/shared';
 	import { flattenFieldsForFilter } from '$lib/utils/flattenFields';
 
 	interface Props {
@@ -101,25 +102,35 @@
 	}
 </script>
 
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && open) onclose();
+	}}
+/>
+
 {#if open}
 	<button
 		type="button"
-		class="fixed inset-0 z-40 bg-black/30 transition-opacity"
+		transition:fade={{ duration: 150 }}
+		class="fixed inset-0 z-40 cursor-pointer bg-slate-950/50 backdrop-blur-[2px]"
 		aria-label="Close filters"
 		onclick={onclose}
 	></button>
 	<aside
-		class="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l shadow-xl"
+		transition:fly={{ x: 320, duration: MOTION.base, easing: MOTION.easeOut }}
+		class="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l shadow-xl sm:max-w-md"
 		style="background: var(--surface); border-color: var(--border)"
 	>
-		<div class="flex items-center justify-between border-b px-4 py-3" style="border-color: var(--border)">
-			<h2 class="text-lg font-semibold" style="color: var(--text-primary)">Filters</h2>
+		<div class="flex items-center justify-between border-b px-4 py-3.5" style="border-color: var(--border)">
+			<h2 class="text-base font-semibold" style="color: var(--text-primary)">Filters</h2>
 			<button
 				type="button"
-				class="rounded-lg p-2 text-xl leading-none hover:bg-[--surface-hover]"
+				class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
 				onclick={onclose}
-				aria-label="Close">×</button
+				aria-label="Close filters"
 			>
+				<Icon name="x" size={16} />
+			</button>
 		</div>
 
 		<div class="flex-1 overflow-y-auto px-4 py-4 gap-4 flex flex-col">
@@ -149,7 +160,7 @@
 								oninput={(e) => (draft[f.key] = (e.currentTarget as HTMLInputElement).value)}
 							/>
 						{:else if f.type === 'datepicker' || f.type === 'datetimepicker' || f.type === 'timepicker'}
-							<div class="gap-2 grid grid-cols-2">
+							<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 								<div class="gap-1 flex flex-col">
 									<span class="text-xs" style="color: var(--text-muted)">From</span>
 									<input

@@ -219,7 +219,7 @@
 						<tr class="border-b border-[var(--border)] bg-[var(--surface-alt)]">
 							{#each headerRow.cells as cell (cell.id)}
 								<th
-									class="px-4 py-3 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase whitespace-nowrap {cell.id === '_actions'
+									class="px-3 py-3 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase whitespace-nowrap sm:px-4 {cell.id === '_actions'
 										? 'sticky right-0 z-10 border-l border-[var(--border)] bg-[var(--surface-alt)] text-right shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]'
 										: 'text-left'}"
 								>
@@ -236,7 +236,7 @@
 						>
 							{#each row.cells as cell (cell.id)}
 								<td
-									class="px-4 py-3 text-[var(--text-primary)] {cell.id === '_actions'
+									class="px-3 py-3 text-[var(--text-primary)] sm:px-4 {cell.id === '_actions'
 										? 'sticky right-0 z-10 border-l border-[var(--border)] bg-[var(--surface)] text-right shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)] transition-colors group-hover:bg-[var(--surface-alt)]'
 										: 'whitespace-nowrap'}"
 								>
@@ -251,7 +251,7 @@
 
 		<!-- Footer -->
 		<div
-			class="flex items-center justify-between border-t border-[var(--border)] bg-[var(--surface-alt)] px-4 py-2.5 text-xs text-[var(--text-muted)]"
+			class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface-alt)] px-3 py-2.5 text-xs text-[var(--text-muted)] sm:px-4"
 		>
 			<span>
 				{totalCount ?? records.length} record{(totalCount ?? records.length) !== 1 ? 's' : ''} total

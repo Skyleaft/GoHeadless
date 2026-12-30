@@ -12,6 +12,7 @@
 
 	let { children }: { children: Snippet } = $props();
 	let sidebarCollapsed = $state(false);
+	let mobileMenuOpen = $state(false);
 
 	onMount(() => {
 		app.initialize();
@@ -35,15 +36,14 @@
 	</main>
 {:else}
 	<div class="app-shell bg-[var(--bg)]">
-		<Sidebar bind:collapsed={sidebarCollapsed} />
+		<Sidebar bind:collapsed={sidebarCollapsed} bind:mobileOpen={mobileMenuOpen} />
 
 		<div
-			class="main-content transition-[margin-left] duration-200"
-			style="margin-left: {sidebarCollapsed
-				? 'var(--sidebar-collapsed-width)'
-				: 'var(--sidebar-width)'};"
+			class="main-content transition-[margin-left] duration-200 {sidebarCollapsed
+				? 'lg:ml-[var(--sidebar-collapsed-width)]'
+				: 'lg:ml-[var(--sidebar-width)]'}"
 		>
-			<Topbar />
+			<Topbar onmenuclick={() => (mobileMenuOpen = true)} />
 			<main class="page-content">
 				<div class="mx-auto w-full max-w-7xl">
 					{#key page.url.pathname}

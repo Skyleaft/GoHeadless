@@ -107,12 +107,12 @@
 	class="modal-dialog m-auto w-[calc(100%-2rem)] {sizes[size]} rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--text-primary)] shadow-xl"
 >
 	{#if title}
-		<div class="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
-			<h3 class="text-base font-semibold text-[var(--text-primary)]">{title}</h3>
+		<div class="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 sm:px-5 sm:py-4">
+			<h3 class="truncate pr-2 text-base font-semibold text-[var(--text-primary)]">{title}</h3>
 			<button
 				type="button"
 				onclick={handleClose}
-				class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
+				class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
 				aria-label="Close modal"
 			>
 				<Icon name="x" size={16} />
@@ -120,13 +120,13 @@
 		</div>
 	{/if}
 
-	<div class="p-5">
+	<div class="p-4 sm:p-5">
 		{@render children()}
 	</div>
 
 	{#if footer}
 		<div
-			class="flex items-center justify-end gap-2 rounded-b-xl border-t border-[var(--border)] bg-[var(--surface-alt)] px-5 py-3.5"
+			class="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-b-xl border-t border-[var(--border)] bg-[var(--surface-alt)] px-4 py-3 sm:px-5 sm:py-3.5"
 		>
 			{@render footer()}
 		</div>

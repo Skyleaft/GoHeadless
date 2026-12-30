@@ -8,6 +8,11 @@
 	import Icon from './Icon.svelte';
 	import { MOTION } from './motion';
 
+	interface Props {
+		onmenuclick?: () => void;
+	}
+	let { onmenuclick }: Props = $props();
+
 	let breadcrumbs = $derived.by(() => {
 		const parts = page.url.pathname.split('/').filter(Boolean);
 		const crumbs: { label: string; href: string }[] = [{ label: 'Home', href: '/' }];
@@ -47,27 +52,47 @@
 </script>
 
 <header
-	class="sticky top-0 z-30 flex shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)]/85 px-6 backdrop-blur-md"
+	class="sticky top-0 z-30 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)]/85 px-3 backdrop-blur-md sm:px-4 lg:px-6"
 	style="height: var(--topbar-height);"
 >
-	<!-- Left: Breadcrumbs -->
-	<nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-2 text-sm">
-		{#each breadcrumbs as crumb, i}
-			{#if i > 0}
-				<Icon name="chevron-right" size={14} class="text-[var(--text-muted)] opacity-60" />
-			{/if}
-			{#if i === breadcrumbs.length - 1}
-				<span class="truncate font-semibold text-[var(--text-primary)]">{crumb.label}</span>
-			{:else}
-				<a
-					href={crumb.href}
-					class="truncate text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
-				>
-					{crumb.label}
-				</a>
-			{/if}
-		{/each}
-	</nav>
+	<!-- Left: Mobile Menu + Breadcrumbs -->
+	<div class="flex min-w-0 items-center gap-2">
+		{#if onmenuclick}
+			<button
+				type="button"
+				onclick={onmenuclick}
+				class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)] lg:hidden"
+				aria-label="Open navigation menu"
+			>
+				<Icon name="menu" size={16} />
+			</button>
+		{/if}
+		<nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-1.5 text-sm sm:gap-2">
+			{#each breadcrumbs as crumb, i}
+				{@const isLast = i === breadcrumbs.length - 1}
+				{@const isMiddle = i > 0 && !isLast}
+				{#if i > 0}
+					<Icon
+						name="chevron-right"
+						size={14}
+						class="shrink-0 text-[var(--text-muted)] opacity-60 {isMiddle ? 'hidden sm:inline' : ''}"
+					/>
+				{/if}
+				{#if isLast}
+					<span class="truncate font-semibold text-[var(--text-primary)]">{crumb.label}</span>
+				{:else}
+					<a
+						href={crumb.href}
+						class="truncate text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] {isMiddle
+							? 'hidden sm:inline'
+							: ''}"
+					>
+						{crumb.label}
+					</a>
+				{/if}
+			{/each}
+		</nav>
+	</div>
 
 	<!-- Right: Actions -->
 	<div class="flex shrink-0 items-center gap-2">
@@ -127,7 +152,7 @@
 					{...userPopover.content}
 					in:fly={{ y: -6, duration: MOTION.fast, easing: MOTION.easeOut }}
 					out:fade={{ duration: 100 }}
-					class="z-50 mt-2 w-56 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-lg"
+					class="z-50 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-lg"
 				>
 					<div class="px-3 py-2">
 						<p class="truncate text-sm font-semibold text-[var(--text-primary)]">

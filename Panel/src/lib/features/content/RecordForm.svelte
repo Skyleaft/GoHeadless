@@ -134,7 +134,7 @@
 	</Card>
 
 	<!-- Action Bar -->
-	<div class="gap-3 pt-5 pb-6 flex items-center justify-between border-t border-[var(--border)]">
+	<div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-5 pb-6">
 		<span class="text-xs sm:inline hidden text-[var(--text-muted)]">
 			{#if requiredFields.length > 0 && filledRequired < requiredFields.length}
 				Fill in all required fields before saving.

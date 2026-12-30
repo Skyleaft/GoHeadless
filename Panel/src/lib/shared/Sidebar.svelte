@@ -10,11 +10,28 @@
 
 	interface Props {
 		collapsed?: boolean;
+		mobileOpen?: boolean;
 	}
-	let { collapsed = $bindable(false) }: Props = $props();
+	let { collapsed = $bindable(false), mobileOpen = $bindable(false) }: Props = $props();
 
 	let collections = $derived($collectionsStore);
 	const collectionsSection = new Collapsible({ open: true });
+
+	// Close mobile drawer on route change
+	$effect(() => {
+		page.url.pathname;
+		mobileOpen = false;
+	});
+
+	function handleKeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && mobileOpen) {
+			mobileOpen = false;
+		}
+	}
+
+	function closeMobile() {
+		mobileOpen = false;
+	}
 
 	const navItems: { href: string; icon: IconName; label: string }[] = [
 		{ href: '/', icon: 'dashboard', label: 'Dashboard' },
@@ -32,28 +49,51 @@
 	}
 </script>
 
+<svelte:window onkeydown={handleKeydown} />
+
+{#if mobileOpen}
+	<button
+		type="button"
+		transition:fade={{ duration: 150 }}
+		class="fixed inset-0 z-40 cursor-pointer bg-slate-950/50 backdrop-blur-[2px] lg:hidden"
+		aria-label="Close navigation menu"
+		onclick={closeMobile}
+	></button>
+{/if}
+
 <aside
-	class="fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-200"
-	style="width: {collapsed ? 'var(--sidebar-collapsed-width)' : 'var(--sidebar-width)'};"
+	class="fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width,transform] duration-200 lg:z-40 lg:translate-x-0 {mobileOpen
+		? 'translate-x-0 shadow-xl'
+		: '-translate-x-full'} {collapsed
+		? 'w-[var(--sidebar-width)] lg:w-[var(--sidebar-collapsed-width)]'
+		: 'w-[var(--sidebar-width)]'}"
 >
 	<!-- Brand -->
 	<div
-		class="flex shrink-0 items-center border-b border-[var(--border)] {collapsed
-			? 'justify-center px-0'
+		class="flex shrink-0 items-center justify-between border-b border-[var(--border)] {collapsed
+			? 'gap-3 px-5 lg:justify-center lg:px-0'
 			: 'gap-3 px-5'}"
 		style="height: var(--topbar-height);"
 	>
-		<div
-			class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--brand)] text-xs font-bold tracking-tight text-white shadow-sm"
-		>
-			GH
-		</div>
-		{#if !collapsed}
-			<div class="flex min-w-0 flex-col leading-tight">
+		<div class="flex min-w-0 items-center gap-3">
+			<div
+				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--brand)] text-xs font-bold tracking-tight text-white shadow-sm"
+			>
+				GH
+			</div>
+			<div class="flex min-w-0 flex-col leading-tight {collapsed ? 'lg:hidden' : ''}">
 				<span class="truncate text-sm font-semibold text-[var(--text-primary)]">GoHeadless</span>
 				<span class="text-[11px] text-[var(--text-muted)]">Admin Console</span>
 			</div>
-		{/if}
+		</div>
+		<button
+			type="button"
+			onclick={closeMobile}
+			class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)] lg:hidden"
+			aria-label="Close navigation menu"
+		>
+			<Icon name="x" size={16} />
+		</button>
 	</div>
 
 	<!-- Primary Navigation -->
@@ -181,7 +221,7 @@
 		<button
 			type="button"
 			onclick={() => (collapsed = !collapsed)}
-			class="flex h-9 w-full cursor-pointer items-center rounded-lg text-sm font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)] {collapsed
+			class="hidden h-9 w-full cursor-pointer items-center rounded-lg text-sm font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)] lg:flex {collapsed
 				? 'justify-center px-0'
 				: 'gap-2.5 px-3'}"
 			title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
