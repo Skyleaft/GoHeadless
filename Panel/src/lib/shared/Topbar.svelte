@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { theme, toggleTheme } from '$lib/stores/theme';
 	import { auth } from '$lib/stores/auth';
+	import { systemSettings } from '$lib/stores/settings';
 	import { goto } from '$app/navigation';
 	import Icon from './Icon.svelte';
 	import { MOTION } from './motion';
@@ -96,32 +97,36 @@
 
 	<!-- Right: Actions -->
 	<div class="flex shrink-0 items-center gap-2">
-		<a
-			href="/docs/"
-			target="_blank"
-			rel="noopener"
-			class="hidden h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)] md:inline-flex"
-		>
-			<Icon name="code" size={14} />
-			<span>API Docs</span>
-			<Icon name="external" size={12} class="opacity-60" />
-		</a>
+		{#if $systemSettings.enable_api_docs}
+			<a
+				href="/docs/"
+				target="_blank"
+				rel="noopener"
+				class="hidden h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)] md:inline-flex"
+			>
+				<Icon name="code" size={14} />
+				<span>API Docs</span>
+				<Icon name="external" size={12} class="opacity-60" />
+			</a>
+		{/if}
 
-		<button
-			type="button"
-			onclick={toggleTheme}
-			class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
-			title="Theme: {$theme}"
-			aria-label="Toggle theme"
-		>
-			{#if $theme === 'dark'}
-				<Icon name="moon" size={15} />
-			{:else if $theme === 'light'}
-				<Icon name="sun" size={15} />
-			{:else}
-				<Icon name="monitor" size={15} />
-			{/if}
-		</button>
+		{#if $systemSettings.theme.allow_user_theme_override}
+			<button
+				type="button"
+				onclick={toggleTheme}
+				class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
+				title="Theme: {$theme}"
+				aria-label="Toggle theme"
+			>
+				{#if $theme === 'dark'}
+					<Icon name="moon" size={15} />
+				{:else if $theme === 'light'}
+					<Icon name="sun" size={15} />
+				{:else}
+					<Icon name="monitor" size={15} />
+				{/if}
+			</button>
+		{/if}
 
 		<div class="relative">
 			<button

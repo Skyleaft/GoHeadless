@@ -5,6 +5,8 @@
 	import { page } from '$app/state';
 	import { collectionsStore } from '$lib/stores/collections';
 	import { auth } from '$lib/stores/auth';
+	import { systemSettings } from '$lib/stores/settings';
+	import { getFileUrl } from '$lib/utils/path';
 	import Icon, { type IconName } from './Icon.svelte';
 	import { MOTION } from './motion';
 
@@ -40,8 +42,25 @@
 
 	const adminItems: { href: string; icon: IconName; label: string }[] = [
 		{ href: '/admin/users', icon: 'users', label: 'Users' },
-		{ href: '/admin/roles', icon: 'shield', label: 'Roles' }
+		{ href: '/admin/roles', icon: 'shield', label: 'Roles' },
+		{ href: '/admin/templates', icon: 'layers', label: 'Templates' },
+		{ href: '/admin/settings', icon: 'settings', label: 'Settings' }
 	];
+
+	let groupedCollections = $derived.by(() => {
+		const map = new Map<string, typeof collections>();
+		for (const col of collections) {
+			const g = col.group?.trim() || 'General';
+			const arr = map.get(g) ?? [];
+			arr.push(col);
+			map.set(g, arr);
+		}
+		return Array.from(map.entries()).sort(([a], [b]) => {
+			if (a === 'General') return 1;
+			if (b === 'General') return -1;
+			return a.localeCompare(b);
+		});
+	});
 
 	function isActive(href: string) {
 		if (href === '/') return page.url.pathname === '/';
@@ -76,14 +95,26 @@
 		style="height: var(--topbar-height);"
 	>
 		<div class="flex min-w-0 items-center gap-3">
-			<div
-				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--brand)] text-xs font-bold tracking-tight text-white shadow-sm"
-			>
-				GH
-			</div>
+			{#if $systemSettings.site.logo_url}
+				<img
+					src={getFileUrl($systemSettings.site.logo_url)}
+					alt={$systemSettings.site.site_name || 'Logo'}
+					class="h-8 w-8 shrink-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] object-contain p-0.5 shadow-sm"
+				/>
+			{:else}
+				<div
+					class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--brand)] text-xs font-bold tracking-tight text-white shadow-sm"
+				>
+					{($systemSettings.site.site_name || 'GH').slice(0, 2).toUpperCase()}
+				</div>
+			{/if}
 			<div class="flex min-w-0 flex-col leading-tight {collapsed ? 'lg:hidden' : ''}">
-				<span class="truncate text-sm font-semibold text-[var(--text-primary)]">GoHeadless</span>
-				<span class="text-[11px] text-[var(--text-muted)]">Admin Console</span>
+				<span class="truncate text-sm font-semibold text-[var(--text-primary)]">
+					{$systemSettings.site.site_name || 'GoHeadless'}
+				</span>
+				<span class="truncate text-[11px] text-[var(--text-muted)]">
+					{$systemSettings.site.tagline || 'Admin Console'}
+				</span>
 			</div>
 		</div>
 		<button
@@ -174,28 +205,39 @@
 				<div
 					{...collectionsSection.content}
 					transition:slide={{ duration: MOTION.fast, easing: MOTION.easeOut }}
-					class="flex flex-col gap-0.5 overflow-y-auto"
+					class="flex flex-col gap-3 overflow-y-auto"
 				>
-					{#each collections as col (col.slug)}
-						{@const active = page.url.pathname.startsWith(`/content/${col.slug}`)}
-						<a
-							animate:flip={{ duration: MOTION.base, easing: MOTION.easeOut }}
-							in:fade={{ duration: MOTION.fast }}
-							href="/content/{col.slug}"
-							class="flex h-8 items-center gap-2 rounded-lg px-3 text-sm transition-colors {active
-								? 'bg-[var(--brand-light)] font-medium text-[var(--brand)]'
-								: 'text-[var(--text-secondary)] hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]'}"
-						>
-							<span
-								class="h-1.5 w-1.5 shrink-0 rounded-full {active
-									? 'bg-[var(--brand)]'
-									: 'bg-[var(--border-strong)]'}"
-							></span>
-							<span class="truncate">{col.name}</span>
-						</a>
-					{:else}
+					{#if collections.length === 0}
 						<p class="px-3 py-1.5 text-xs text-[var(--text-muted)]">No collections yet</p>
-					{/each}
+					{:else}
+						{#each groupedCollections as [groupName, groupItems] (groupName)}
+							<div class="flex flex-col gap-0.5">
+								{#if groupedCollections.length > 1 || groupName !== 'General'}
+									<div class="px-3 pt-1 pb-0.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+										{groupName}
+									</div>
+								{/if}
+								{#each groupItems as col (col.slug)}
+									{@const active = page.url.pathname.startsWith(`/content/${col.slug}`)}
+									<a
+										animate:flip={{ duration: MOTION.base, easing: MOTION.easeOut }}
+										in:fade={{ duration: MOTION.fast }}
+										href="/content/{col.slug}"
+										class="flex h-8 items-center gap-2 rounded-lg px-3 text-sm transition-colors {active
+											? 'bg-[var(--brand-light)] font-medium text-[var(--brand)]'
+											: 'text-[var(--text-secondary)] hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]'}"
+									>
+										<span
+											class="h-1.5 w-1.5 shrink-0 rounded-full {active
+												? 'bg-[var(--brand)]'
+												: 'bg-[var(--border-strong)]'}"
+										></span>
+										<span class="truncate">{col.name}</span>
+									</a>
+								{/each}
+							</div>
+						{/each}
+					{/if}
 				</div>
 				{/if}
 			</div>

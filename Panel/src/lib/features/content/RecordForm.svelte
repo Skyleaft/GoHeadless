@@ -15,16 +15,22 @@
 
 	let { fields, initial, loading = false, collectionSlug, onsubmit }: Props = $props();
 
-	// Initialize record data, pre-filling defaults
-	let data = $state<ContentRecord>(
-		initial ??
-			Object.fromEntries(
-				fields.map((f) => [
-					f.key,
-					f.default_value ?? (f.type === 'bool' || f.type === 'toggle' ? false : '')
-				])
-			)
-	);
+	function buildDefaults(fieldsList: Field[]): ContentRecord {
+		return Object.fromEntries(
+			fieldsList.map((f) => [
+				f.key,
+				f.is_array
+					? []
+					: (f.default_value ?? (f.type === 'bool' || f.type === 'toggle' ? false : ''))
+			])
+		);
+	}
+
+	// Initialize record data, merging schema defaults so optional fields aren't undefined
+	let data = $state<ContentRecord>({
+		...buildDefaults(fields),
+		...(initial ?? {})
+	});
 
 	let requiredFields = $derived(fields.filter((f) => f.required));
 	let filledRequired = $derived(

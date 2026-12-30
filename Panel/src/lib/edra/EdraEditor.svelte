@@ -13,7 +13,7 @@
 	}
 
 	let {
-		value = $bindable(''),
+		value = $bindable(),
 		placeholder,
 		editable = true,
 		onFileUpload,

@@ -24,7 +24,7 @@
 
 	let {
 		multiple = false,
-		value = $bindable(multiple ? [] : ''),
+		value = $bindable(),
 		accept = '*',
 		isImage = false,
 		onchange
@@ -116,7 +116,7 @@
 	}
 
 	// ── Derived ─────────────────────────────────────────────────
-	const singleValue = $derived(multiple ? '' : (value as string));
+	const singleValue = $derived(multiple ? '' : ((value as string) ?? ''));
 	const multiValues = $derived(multiple ? (value as string[]) ?? [] : []);
 	const hasFiles = $derived(multiple ? multiValues.length > 0 : !!singleValue);
 </script>

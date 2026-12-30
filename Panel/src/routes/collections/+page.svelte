@@ -2,13 +2,15 @@
 	import { Tabs } from 'melt/builders';
 	import { collectionsStore } from '$lib/stores/collections';
 	import { collectionsApi } from '$lib/api/collections';
+	import { auth } from '$lib/stores/auth';
 	import { toast } from '$lib/stores/toast';
 	import CollectionList from '$lib/features/collections/CollectionList.svelte';
-	import { Button, Icon, Input, PageHeader, Spinner } from '$lib/shared';
+	import { Badge, Button, Icon, Input, PageHeader, Spinner } from '$lib/shared';
 
 	let collections = $derived($collectionsStore);
 	let loading = $state(true);
 	let search = $state('');
+	let selectedGroup = $state<string>('__all__');
 	let viewMode = $state<'grid' | 'table'>('grid');
 
 	const viewTabs = new Tabs<'grid' | 'table'>({
@@ -20,15 +22,36 @@
 		collectionsStore.load(true).then(() => (loading = false));
 	});
 
+	let groupSummaries = $derived.by(() => {
+		const counts = new Map<string, number>();
+		for (const c of collections) {
+			const g = c.group?.trim() || 'General';
+			counts.set(g, (counts.get(g) ?? 0) + 1);
+		}
+		return Array.from(counts.entries()).sort(([a], [b]) => {
+			if (a === 'General') return 1;
+			if (b === 'General') return -1;
+			return a.localeCompare(b);
+		});
+	});
+
+	let hasNamedGroups = $derived(
+		groupSummaries.length > 1 || (groupSummaries.length === 1 && groupSummaries[0][0] !== 'General')
+	);
+
 	let filteredCollections = $derived.by(() => {
 		const q = search.trim().toLowerCase();
-		if (!q) return collections;
-		return collections.filter(
-			(c) =>
+		return collections.filter((c) => {
+			const g = c.group?.trim() || 'General';
+			if (selectedGroup !== '__all__' && g !== selectedGroup) return false;
+			if (!q) return true;
+			return (
 				c.name.toLowerCase().includes(q) ||
 				c.slug.toLowerCase().includes(q) ||
+				(c.group ?? '').toLowerCase().includes(q) ||
 				(c.description ?? '').toLowerCase().includes(q)
-		);
+			);
+		});
 	});
 
 	async function handleDelete(slug: string) {
@@ -52,7 +75,13 @@
 		description="Manage content schemas, fields, and API access policies."
 	>
 		{#snippet actions()}
-			<Button variant="primary" href="/collections/new">
+			{#if $auth.user?.is_initial_admin}
+				<Button variant="outline" size="sm" href="/admin/templates">
+					<Icon name="layers" size={15} />
+					Templates
+				</Button>
+			{/if}
+			<Button variant="primary" size="sm" href="/collections/new">
 				<Icon name="plus" size={16} />
 				New Collection
 			</Button>
@@ -96,6 +125,33 @@
 				</button>
 			</div>
 		</div>
+
+		{#if hasNamedGroups}
+			<div class="flex flex-wrap items-center gap-2">
+				<button
+					type="button"
+					onclick={() => (selectedGroup = '__all__')}
+					class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors {selectedGroup === '__all__'
+						? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand)]'
+						: 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:bg-[var(--surface-alt)]'}"
+				>
+					<span>All</span>
+					<span class="opacity-70">{collections.length}</span>
+				</button>
+				{#each groupSummaries as [groupName, count] (groupName)}
+					<button
+						type="button"
+						onclick={() => (selectedGroup = groupName)}
+						class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors {selectedGroup === groupName
+							? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand)]'
+							: 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:bg-[var(--surface-alt)]'}"
+					>
+						<span>{groupName}</span>
+						<span class="opacity-70">{count}</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
 	{/if}
 
 	{#if loading}
@@ -108,7 +164,10 @@
 			collections={filteredCollections}
 			{viewMode}
 			searchQuery={search}
-			onClearSearch={() => (search = '')}
+			onClearSearch={() => {
+				search = '';
+				selectedGroup = '__all__';
+			}}
 			ondelete={handleDelete}
 		/>
 	{/if}
