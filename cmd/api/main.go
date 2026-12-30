@@ -20,6 +20,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"strings"
 
 	"GoHeadless/docs"
 	"GoHeadless/internal/apierr"
@@ -32,6 +33,7 @@ import (
 	"GoHeadless/internal/upload"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/compress"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/logger"
 	"github.com/gofiber/fiber/v3/middleware/recover"
@@ -59,6 +61,10 @@ func main() {
 	dbName := os.Getenv("DB_NAME")
 	if dbName == "" {
 		dbName = "goheadless_cms"
+	}
+	webDir := os.Getenv("WEB_DIR")
+	if webDir == "" {
+		webDir = "./web"
 	}
 
 	// 2. Setup Platform (MongoDB)
@@ -117,6 +123,7 @@ func main() {
 	})
 
 	// Middleware
+	app.Use(compress.New())
 	app.Use(cors.New())
 	app.Use(logger.New())
 	app.Use(recover.New())
@@ -151,6 +158,26 @@ func main() {
 	// Admin-only Routes (Superadmin required)
 	adminGroup := protected.Group("/admin", rbac.RequireSuperadmin)
 	authHandler.AdminRoutes(adminGroup)
+
+	// Static files for SvelteKit SPA (must be registered after API, docs, and uploads routes)
+	if info, err := os.Stat(webDir); err == nil && info.IsDir() {
+		indexFile := webDir + "/index.html"
+		app.Use("/", static.New(webDir, static.Config{
+			Compress: true,
+			Next: func(c fiber.Ctx) bool {
+				p := c.Path()
+				return strings.HasPrefix(p, "/api/") || p == "/api" ||
+					strings.HasPrefix(p, "/docs/") || p == "/docs" ||
+					strings.HasPrefix(p, "/uploads/") || p == "/uploads"
+			},
+			NotFoundHandler: func(c fiber.Ctx) error {
+				return c.SendFile(indexFile)
+			},
+		}))
+		log.Printf("Serving frontend static files from %s", webDir)
+	} else {
+		log.Printf("Frontend directory %s not found; skipping static SPA serving", webDir)
+	}
 
 	// Start Server
 	log.Printf("GoHeadless CMS is running on port %s", port)

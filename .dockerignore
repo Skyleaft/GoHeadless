@@ -5,7 +5,13 @@ node_modules
 *.md
 .vscode
 .idea
-Panel/
+bin/
+tmp/
+*.exe
 uploads/
 *.log
 .DS_Store
+Panel/node_modules
+Panel/build
+Panel/.svelte-kit
+Panel/.git
