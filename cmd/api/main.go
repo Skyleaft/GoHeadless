@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"GoHeadless/docs"
 	"GoHeadless/internal/apierr"
@@ -138,6 +139,15 @@ func main() {
 	app.Use(recover.New())
 
 	// 7. Define Routes
+	app.Get("/health", func(c fiber.Ctx) error {
+		ctx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
+		defer cancel()
+		if err := mongoDB.Client.Ping(ctx, nil); err != nil {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "unhealthy"})
+		}
+		return c.Status(fiber.StatusOK).JSON(fiber.Map{"status": "ok"})
+	})
+
 	app.Get("/docs/*", scalar.New())
 
 	// Static files for uploaded images
@@ -189,7 +199,8 @@ func main() {
 				p := c.Path()
 				if strings.HasPrefix(p, "/api/") || p == "/api" ||
 					strings.HasPrefix(p, "/docs/") || p == "/docs" ||
-					strings.HasPrefix(p, "/uploads/") || p == "/uploads" {
+					strings.HasPrefix(p, "/uploads/") || p == "/uploads" ||
+					p == "/health" {
 					return c.Next()
 				}
 				c.Request().Header.Set("X-Forwarded-Host", c.Hostname())
