@@ -3,6 +3,7 @@
 	import { contentApi } from '$lib/api/content';
 	import { toast } from '$lib/stores/toast';
 	import RecordForm from '$lib/features/content/RecordForm.svelte';
+	import { Badge, Button, EmptyState, Icon, PageHeader } from '$lib/shared';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -26,26 +27,38 @@
 </script>
 
 <svelte:head>
-	<title>New Record — {collection?.name ?? slug} — GoHeadless CMS</title>
+	<title>New Record — {collection?.name ?? slug} | GoHeadless CMS</title>
 </svelte:head>
 
-{#if collection}
-	<div class="gap-6 animate-fade-in max-w-2xl flex flex-col">
-		<div>
-			<div class="gap-2 text-sm mb-2 flex items-center">
-				<a
-					href="/content/{slug}"
-					class="transition hover:text-[--brand]"
-					style="color: var(--text-muted)"
-				>
-					← {collection.name}
-				</a>
-			</div>
-			<h1 class="text-2xl font-bold" style="color: var(--text-primary)">New Record</h1>
-			<p class="text-sm mt-1" style="color: var(--text-muted)">
-				Create a new entry in the <strong>{collection.name}</strong> collection.
-			</p>
-		</div>
+<div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+	<div>
+		<Button href="/content/{slug}" variant="ghost" size="sm">
+			<Icon name="chevron-left" size={15} />
+			Back to {collection?.name ?? slug}
+		</Button>
+	</div>
+
+	{#if !collection}
+		<EmptyState
+			icon="collections"
+			title="Collection not found"
+			description="Could not find a collection with slug &quot;{slug}&quot;."
+		>
+			<Button href="/collections" variant="outline" size="sm">Return to Collections</Button>
+		</EmptyState>
+	{:else}
+		<PageHeader
+			title="New Record"
+			description="Create a new entry in the {collection.name} collection."
+		>
+			{#snippet actions()}
+				<Badge variant="default">/{slug}</Badge>
+				<Button href="/collections/{slug}/edit" variant="outline" size="sm">
+					<Icon name="edit" size={14} />
+					Edit Schema
+				</Button>
+			{/snippet}
+		</PageHeader>
 
 		<RecordForm
 			fields={collection.fields}
@@ -53,5 +66,5 @@
 			loading={saving}
 			onsubmit={handleSubmit}
 		/>
-	</div>
-{/if}
+	{/if}
+</div>

@@ -36,7 +36,11 @@
 			data[field.key] = [];
 		}
 		// Ensure single file/image fields default to empty string
-		if (!field.is_array && (field.type === 'file' || field.type === 'image') && data[field.key] == null) {
+		if (
+			!field.is_array &&
+			(field.type === 'file' || field.type === 'image') &&
+			data[field.key] == null
+		) {
 			data[field.key] = '';
 		}
 	});
@@ -45,18 +49,25 @@
 	const isText = (t: string) => ['text', 'email', 'password', 'url', 'phone'].includes(t);
 	const isNumber = (t: string) => ['number', 'slider', 'rating'].includes(t);
 	const isSelect = (t: string) => ['select', 'radio', 'checkbox', 'multiselect'].includes(t);
-	const isDateTime = (t: string) => ['datepicker', 'timepicker', 'datetimepicker', 'daterange'].includes(t);
+	const isDateTime = (t: string) =>
+		['datepicker', 'timepicker', 'datetimepicker', 'daterange'].includes(t);
 	const isRelation = (t: string) => ['relation', 'autocomplete'].includes(t);
-	const isStructural = (t: string) => ['section', 'group', 'repeater', 'bool', 'toggle'].includes(t);
+	const isStructural = (t: string) =>
+		['section', 'group', 'repeater', 'bool', 'toggle'].includes(t);
 </script>
 
 {#if visible}
 	<div class="renderer-root" style="margin-left: {depth > 0 ? '0.5rem' : '0'}">
 		{#if field.is_array && field.type === 'text'}
 			<BaseField {field}>
-				<TagInput bind:value={data[field.key]} placeholder={field.placeholder || "Add item..."} />
+				<TagInput
+					bind:value={data[field.key]}
+					placeholder={field.placeholder || 'Type and press Enter…'}
+					unique={field.array_config?.unique_items ?? true}
+					minItems={field.array_config?.min_items}
+					maxItems={field.array_config?.max_items}
+				/>
 			</BaseField>
-
 		{:else if field.is_array && (field.type === 'file' || field.type === 'image')}
 			<!-- Multi-file / multi-image: delegates entirely to FileUpload in multiple mode -->
 			<BaseField {field}>
@@ -67,52 +78,42 @@
 					accept={field.type === 'image' ? 'image/*' : '*'}
 				/>
 			</BaseField>
-
 		{:else if field.is_array}
 			<BaseField {field}>
 				<ArrayWrapper bind:value={data[field.key]} {field}>
 					{#each data[field.key] as _, i}
 						<div class="array-item-wrapper">
-							<Self 
-								field={{...field, is_array: false, label: ''}} 
-								bind:data={data[field.key][i]} 
-								depth={depth + 1} 
+							<Self
+								field={{ ...field, is_array: false, label: '' }}
+								bind:data={data[field.key][i]}
+								depth={depth + 1}
 							/>
 						</div>
 					{/each}
 				</ArrayWrapper>
 			</BaseField>
-
 		{:else if isText(field.type)}
 			<TextField {field} bind:data={data[field.key]} />
-
 		{:else if field.type === 'textarea'}
 			<TextAreaField {field} bind:data={data[field.key]} />
-
 		{:else if isNumber(field.type)}
 			<NumberField {field} bind:data={data[field.key]} />
-
 		{:else if isSelect(field.type)}
 			<SelectField {field} bind:data={data[field.key]} />
-
 		{:else if isDateTime(field.type)}
 			<DateTimeField {field} bind:data={data[field.key]} />
-
 		{:else if isRelation(field.type)}
 			<RelationField {field} bind:data={data[field.key]} />
-
 		{:else if isStructural(field.type)}
 			<StructuralField {field} bind:data={data[field.key]} {depth} renderer={Self} />
-
 		{:else if field.type === 'file' || field.type === 'image'}
 			<BaseField {field}>
-				<FileUpload 
-					bind:value={data[field.key]} 
-					isImage={field.type === 'image'} 
-					accept={field.type === 'image' ? 'image/*' : '*'} 
+				<FileUpload
+					bind:value={data[field.key]}
+					isImage={field.type === 'image'}
+					accept={field.type === 'image' ? 'image/*' : '*'}
 				/>
 			</BaseField>
-
 		{:else if field.type === 'colorpicker'}
 			<BaseField {field}>
 				<div class="color-picker-container">
