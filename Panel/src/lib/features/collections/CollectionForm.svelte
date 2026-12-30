@@ -232,7 +232,7 @@
 	<!-- Step Tabs (Melt UI Tabs) -->
 	<div
 		{...formTabs.triggerList}
-		class="gap-1 rounded-xl p-1 sm:w-fit inline-flex w-full flex-wrap border border-[var(--border)] bg-[var(--surface-alt)]"
+		class="inline-flex w-full gap-1 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-1 sm:w-fit"
 	>
 		<button
 			{...formTabs.getTrigger('details')}

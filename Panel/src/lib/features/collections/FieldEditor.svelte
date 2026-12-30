@@ -106,7 +106,7 @@
 		/>
 
 		<!-- Type Selector (Melt UI Popover) -->
-		<div class="w-40 shrink-0">
+		<div class="w-full shrink-0 sm:w-40">
 			<FieldTypeSelector bind:value={field.type} />
 		</div>
 
