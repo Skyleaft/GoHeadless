@@ -1,42 +1,36 @@
-# sv
+# GoHeadless CMS — Admin Panel
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+SvelteKit 2 admin panel configured for **SSR** with **Bun** (`svelte-adapter-bun`).
 
-## Creating a project
+## Prerequisites
 
-If you're seeing this, you've probably already done this step. Congrats!
-
-```sh
-# create a new project
-npx sv create my-app
-```
-
-To recreate this project with the same configuration:
-
-```sh
-# recreate this project
-pnpm dlx sv@0.13.0 create --template minimal --types ts --add prettier eslint tailwindcss="plugins:typography,forms" playwright sveltekit-adapter="adapter:static" --install pnpm Panel
-```
+- [Bun](https://bun.sh/) 1.x
 
 ## Developing
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+Install dependencies and start the Vite development server (proxies `/api` and `/uploads` to `http://localhost:3030`):
 
 ```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+bun install
+bun dev
 ```
 
-## Building
+## Building for Production (SSR)
 
-To create a production version of your app:
+Build the standalone Bun SSR server into `build/`:
 
 ```sh
-npm run build
+bun run build
 ```
 
-You can preview the production build with `npm run preview`.
+This runs `bun --bun vite build` using `svelte-adapter-bun`.
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+### Running the built SSR server standalone
+
+```sh
+HOST=127.0.0.1 PORT=3001 bun build/index.js
+```
+
+In Docker and production, the root Go server automatically spawns and manages `web/index.js` on `127.0.0.1:${SSR_PORT}` and proxies non-API requests to it. See [../DOCKER-README.md](../DOCKER-README.md) for details.
+
+> Note: This project uses `svelte-adapter-bun` for compatibility with SvelteKit 2 (`@sveltejs/kit@^2.50.2`). Upgrading to `@sveltejs/adapter-bun` requires migrating to SvelteKit 3.

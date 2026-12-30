@@ -20,7 +20,11 @@ import (
 	"errors"
 	"log"
 	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
 	"strings"
+	"syscall"
 
 	"GoHeadless/docs"
 	"GoHeadless/internal/apierr"
@@ -36,6 +40,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/compress"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/logger"
+	"github.com/gofiber/fiber/v3/middleware/proxy"
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/joho/godotenv"
@@ -65,6 +70,10 @@ func main() {
 	webDir := os.Getenv("WEB_DIR")
 	if webDir == "" {
 		webDir = "./web"
+	}
+	ssrPort := os.Getenv("SSR_PORT")
+	if ssrPort == "" {
+		ssrPort = "3001"
 	}
 
 	// 2. Setup Platform (MongoDB)
@@ -159,25 +168,51 @@ func main() {
 	adminGroup := protected.Group("/admin", rbac.RequireSuperadmin)
 	authHandler.AdminRoutes(adminGroup)
 
-	// Static files for SvelteKit SPA (must be registered after API, docs, and uploads routes)
-	if info, err := os.Stat(webDir); err == nil && info.IsDir() {
-		indexFile := webDir + "/index.html"
-		app.Use("/", static.New(webDir, static.Config{
-			Compress: true,
-			Next: func(c fiber.Ctx) bool {
+	// SvelteKit SSR (Bun adapter) — spawned as internal subprocess and proxied by Go
+	var ssrCmd *exec.Cmd
+	ssrEntry := filepath.Join(webDir, "index.js")
+	if info, err := os.Stat(ssrEntry); err == nil && !info.IsDir() {
+		ssrCmd = exec.Command("bun", ssrEntry)
+		ssrCmd.Env = append(os.Environ(),
+			"HOST=127.0.0.1",
+			"PORT="+ssrPort,
+		)
+		ssrCmd.Stdout = os.Stdout
+		ssrCmd.Stderr = os.Stderr
+		if err := ssrCmd.Start(); err != nil {
+			log.Printf("Failed to start Bun SSR server (%s): %v", ssrEntry, err)
+			ssrCmd = nil
+		} else {
+			log.Printf("Started Bun SSR server (%s) on 127.0.0.1:%s", ssrEntry, ssrPort)
+			ssrBaseURL := "http://127.0.0.1:" + ssrPort
+			app.Use(func(c fiber.Ctx) error {
 				p := c.Path()
-				return strings.HasPrefix(p, "/api/") || p == "/api" ||
+				if strings.HasPrefix(p, "/api/") || p == "/api" ||
 					strings.HasPrefix(p, "/docs/") || p == "/docs" ||
-					strings.HasPrefix(p, "/uploads/") || p == "/uploads"
-			},
-			NotFoundHandler: func(c fiber.Ctx) error {
-				return c.SendFile(indexFile)
-			},
-		}))
-		log.Printf("Serving frontend static files from %s", webDir)
+					strings.HasPrefix(p, "/uploads/") || p == "/uploads" {
+					return c.Next()
+				}
+				c.Request().Header.Set("X-Forwarded-Host", c.Hostname())
+				c.Request().Header.Set("X-Forwarded-Proto", c.Protocol())
+				return proxy.Do(c, ssrBaseURL+string(c.Request().RequestURI()))
+			})
+		}
 	} else {
-		log.Printf("Frontend directory %s not found; skipping static SPA serving", webDir)
+		log.Printf("SvelteKit SSR entry %s not found; skipping Bun SSR server", ssrEntry)
 	}
+
+	// Graceful shutdown for Go server and Bun SSR subprocess
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-quit
+		if ssrCmd != nil && ssrCmd.Process != nil {
+			log.Println("Stopping Bun SSR server...")
+			_ = ssrCmd.Process.Signal(syscall.SIGTERM)
+			_, _ = ssrCmd.Process.Wait()
+		}
+		_ = app.Shutdown()
+	}()
 
 	// Start Server
 	log.Printf("GoHeadless CMS is running on port %s", port)

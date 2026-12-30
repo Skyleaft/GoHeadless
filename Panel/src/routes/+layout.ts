@@ -1,3 +1,3 @@
-// Disable SSR for the entire admin panel (SPA mode)
-export const ssr = false;
+// Enable SSR for the SvelteKit app (served by Bun adapter)
+export const ssr = true;
 export const prerender = false;
