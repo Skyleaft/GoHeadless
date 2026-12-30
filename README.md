@@ -11,7 +11,7 @@ A Headless CMS implementation built with Go Fiber and MongoDB, following Clean A
   - Recursive layouts via structural fields (Groups, Repeaters, Tabs, Grid).
 - **Media & File Handling**: Dedicated file management API with on-the-fly Image-to-WebP compression.
 - **Dynamic Content Engine**: Seamless CRUD operations directly matching the schemas you've outlined. Includes nested data preservation and validation.
-- **Modern Admin Panel**: A high-performance, reload-free SvelteKit SPA bridging you directly to your content and schemas.
+- **Modern Admin Panel**: A SvelteKit SSR admin panel powered by Bun (`svelte-adapter-bun`), managed and proxied directly by the Go server in production.
 - **SOLID Blueprint**:
     - **Single Responsibility (SRP)**: Handlers, Services, and Repositories are strictly segregated.
     - **Open/Closed (OCP)**: Field validation blocks can extend cleanly over time.
@@ -19,31 +19,31 @@ A Headless CMS implementation built with Go Fiber and MongoDB, following Clean A
     - **Dependency Inversion (DIP)**: Top-level domain structs hold no dependencies on physical drivers (MongoDB).
 
 ## Tech Stack
-- **Go 1.21+**
-- **Fiber v3** (Web Framework)
+- **Go 1.25+**
+- **Fiber v3** (Web Framework & Reverse Proxy)
 - **MongoDB** (Storage)
 - **Go Driver for MongoDB**
-- **SvelteKit** (Admin Panel)
-- **Nginx** (Reverse Proxy)
-- **Docker & Docker Compose** (Containerization)
+- **SvelteKit 2** (Admin Panel with SSR via `svelte-adapter-bun`)
+- **Bun 1.x** (Frontend Package Manager, Builder & SSR Runtime)
+- **Docker & Docker Compose** (Single-image Deployment)
 
 ## Directory Structure
 ```
-/cmd/api            # Fiber app initialization
+/cmd/api            # Fiber app initialization & Bun SSR subprocess proxy
 /internal
   /domain           # Domain entities & repository interfaces
   /collection       # Collection Manager (Service, Repo, Handler)
   /content          # Content Engine (Service, Repo, Handler)
   /platform         # MongoDB connectivity
-/Panel              # Admin panel (SvelteKit SPA)
-/nginx              # Nginx configuration
+/Panel              # Admin panel (SvelteKit SSR with Bun adapter)
+/docs               # Swagger/Scalar API documentation
 ```
 
 ## Development Setup
 
 ### Prerequisites
-- Go 1.21+
-- Node.js 20+
+- Go 1.25+
+- Bun 1.x
 - MongoDB
 
 ### Running the API
@@ -51,7 +51,9 @@ A Headless CMS implementation built with Go Fiber and MongoDB, following Clean A
 2. Set environment variables (Optional):
    - `MONGO_URI`: MongoDB connection string.
    - `DB_NAME`: Database name (default: `goheadless_cms`).
-   - `PORT`: Server port (default: `3000`).
+   - `PORT`: Public server port (default: `3000`).
+   - `SSR_PORT`: Internal Bun SSR port when running built frontend (default: `3001`).
+   - `WEB_DIR`: Directory containing built `svelte-adapter-bun` output (default: `./web`).
 3. Run the application:
    ```bash
    go run cmd/api/main.go
@@ -64,33 +66,36 @@ A Headless CMS implementation built with Go Fiber and MongoDB, following Clean A
    ```
 2. Install dependencies:
    ```bash
-   pnpm install
+   bun install
    ```
 3. Start the development server:
    ```bash
-   pnpm dev
+   bun dev
+   ```
+4. Build for production SSR (outputs to `Panel/build`):
+   ```bash
+   bun run build
    ```
 
 ## Docker Deployment
 
-The project includes complete Docker configuration for production deployment.
+The project builds into a **single unified Docker image** containing the Go API binary and the SvelteKit Bun SSR server. No Nginx container is required.
 
 ### Quick Start
 ```bash
-docker-compose up --build -d
+docker compose up --build -d
 ```
 
 ### Services
-| Service | Description | Port |
-|---------|-------------|------|
-| **MongoDB** | Database | 27017 |
-| **API** | Go backend (internal) | - |
-| **Nginx** | Reverse proxy + admin panel | 80 |
+| Service | Description | Internal Port | External Port |
+|---------|-------------|---------------|---------------|
+| **MongoDB** | Database | 27017 | 27017 (`MONGO_PORT`) |
+| **API** | Go backend + managed Bun SSR subprocess | 3000 (`PORT`) / 3001 (`SSR_PORT`) | 3030 (`APP_PORT`) |
 
 ### Access Points
 - **Admin Panel**: http://localhost:3030/
 - **API**: http://localhost:3030/api/v1/
-- **Swagger Docs**: http://localhost:3030/docs/
+- **API Docs**: http://localhost:3030/docs/
 
 ### Environment Variables
 Create a `.env` file:
@@ -98,22 +103,26 @@ Create a `.env` file:
 MONGO_ROOT_USERNAME=admin
 MONGO_ROOT_PASSWORD=your_secure_password
 DB_NAME=goheadless_cms
-APP_PORT=80
+PORT=3000
+SSR_PORT=3001
+APP_PORT=3030
+MONGO_PORT=27017
+WEB_DIR=./web
 ```
 
 ### Docker Commands
 ```bash
 # View logs
-docker-compose logs -f
+docker compose logs -f
 
 # Rebuild and restart
-docker-compose up --build -d
+docker compose up --build -d
 
 # Stop all services
-docker-compose down
+docker compose down
 
 # Stop and remove volumes (WARNING: deletes data)
-docker-compose down -v
+docker compose down -v
 ```
 
 See [DOCKER-README.md](DOCKER-README.md) for detailed documentation.

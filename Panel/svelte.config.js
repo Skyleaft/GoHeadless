@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-static';
+import adapter from 'svelte-adapter-bun';
 import { relative, sep } from 'node:path';
 
 /** @type {import('@sveltejs/kit').Config} */
@@ -12,9 +12,7 @@ const config = {
 		}
 	},
 	kit: {
-		adapter: adapter({
-			fallback: 'index.html' // SPA mode for dynamic admin routes
-		})
+		adapter: adapter()
 	}
 };
 
