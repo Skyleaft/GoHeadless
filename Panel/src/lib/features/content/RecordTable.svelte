@@ -1,11 +1,15 @@
 <script lang="ts">
+	import {
+		createTable,
+		createSnippetRender,
+		Render
+	} from '@humanspeak/svelte-headless-table';
 	import type { Field, ContentRecord } from '$lib/types/collection';
-	import { isStructuralType } from '$lib/types/collection';
-	import { toast } from '$lib/stores/toast';
 	import Badge from '$lib/shared/Badge.svelte';
 	import Button from '$lib/shared/Button.svelte';
-	import EmptyState from '$lib/shared/EmptyState.svelte';
 	import ConfirmDialog from '$lib/shared/ConfirmDialog.svelte';
+	import EmptyState from '$lib/shared/EmptyState.svelte';
+	import Icon from '$lib/shared/Icon.svelte';
 	import { getFileUrl } from '$lib/utils/path';
 
 	interface Props {
@@ -46,7 +50,7 @@
 
 	function formatValue(val: unknown): string {
 		if (val === null || val === undefined) return '—';
-		if (typeof val === 'boolean') return val ? '✓ Yes' : '✗ No';
+		if (typeof val === 'boolean') return val ? 'Yes' : 'No';
 		if (typeof val === 'object') return JSON.stringify(val).slice(0, 60) + '…';
 		const s = String(val);
 		return s.length > 80 ? s.slice(0, 80) + '…' : s;
@@ -63,142 +67,163 @@
 		deleteLoading = false;
 		deleteTarget = null;
 	}
+
+	const table = createTable<ContentRecord>(() => records);
+
+	let tableColumns = $derived([
+		table.display({
+			id: '_id',
+			header: 'ID',
+			cell: ({ row }) =>
+				createSnippetRender(idCell, row.isData() ? getRecordId(row.original) : '')
+		}),
+		...displayFields.map((field) =>
+			table.column({
+				id: field.key,
+				accessor: (r) => r[field.key],
+				header: () => createSnippetRender(fieldHeader, field),
+				cell: ({ value }) => createSnippetRender(fieldCell, { field, value })
+			})
+		),
+		table.display({
+			id: '_actions',
+			header: 'Actions',
+			cell: ({ row }) =>
+				createSnippetRender(actionsCell, row.isData() ? getRecordId(row.original) : '')
+		})
+	]);
+
+	let vm = $derived(
+		table.createViewModel(tableColumns, {
+			rowDataId: (r, i) => getRecordId(r) || String(i),
+			reuseKey: `${collectionSlug}:${displayFields.map((f) => f.key).join(',')}`
+		})
+	);
 </script>
+
+{#snippet idCell(id: string)}
+	<code class="rounded bg-[var(--surface-alt)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-muted)]">
+		{id.slice(-8)}
+	</code>
+{/snippet}
+
+{#snippet fieldHeader(field: Field)}
+	{#if onSortClick}
+		<button
+			type="button"
+			class="flex max-w-full cursor-pointer items-center gap-2 text-left transition-colors hover:text-[var(--text-primary)]"
+			onclick={() => onSortClick?.(field.key)}
+		>
+			<span class="truncate">{field.label || field.key}</span>
+			<Badge type={field.type} />
+			<span class="shrink-0 text-[10px] leading-none" aria-hidden="true">
+				{#if sortParam === field.key}
+					<span class="text-[var(--brand)]">▲</span>
+				{:else if sortParam === `-${field.key}`}
+					<span class="text-[var(--brand)]">▼</span>
+				{:else}
+					<span class="opacity-40">⇅</span>
+				{/if}
+			</span>
+		</button>
+	{:else}
+		<div class="flex items-center gap-2">
+			<span>{field.label || field.key}</span>
+			<Badge type={field.type} />
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet fieldCell(props: { field: Field; value: unknown })}
+	{#if props.field.type === 'image' && props.value}
+		{@const imgPath = Array.isArray(props.value) ? (props.value as string[])[0] : props.value}
+		{#if imgPath}
+			<img
+				src={getFileUrl(imgPath as string)}
+				alt={props.field.label}
+				class="h-8 w-8 rounded-md border border-[var(--border)] object-cover"
+			/>
+		{:else}
+			<span class="text-xs text-[var(--text-muted)]">—</span>
+		{/if}
+	{:else if props.field.type === 'bool' || props.field.type === 'toggle'}
+		<Badge variant={props.value ? 'success' : 'default'}>
+			{props.value ? 'Yes' : 'No'}
+		</Badge>
+	{:else}
+		<span class="block max-w-xs truncate">{formatValue(props.value)}</span>
+	{/if}
+{/snippet}
+
+{#snippet actionsCell(id: string)}
+	<div class="flex items-center justify-end gap-1">
+		{#if canUpdate}
+			<Button href="/content/{collectionSlug}/{id}" variant="ghost" size="sm">
+				<Icon name="edit" size={14} />
+				Edit
+			</Button>
+		{/if}
+		{#if canDelete}
+			<button
+				type="button"
+				onclick={() => (deleteTarget = id)}
+				class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-bg)] hover:text-[var(--danger)]"
+				title="Delete record"
+				aria-label="Delete record"
+			>
+				<Icon name="trash" size={14} />
+			</button>
+		{/if}
+		{#if !canUpdate && !canDelete}
+			<span class="text-xs text-[var(--text-muted)]">Read only</span>
+		{/if}
+	</div>
+{/snippet}
 
 {#if records.length === 0 && !loading}
 	<EmptyState
-		icon="📄"
+		icon="file"
 		title="No records yet"
 		description="Create the first record for this collection."
 	>
-		{#snippet children()}
-			<a
-				href="/content/{collectionSlug}/new"
-				class="gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white inline-flex items-center transition-all hover:opacity-90"
-				style="background: var(--brand)">+ New Record</a
-			>
-		{/snippet}
+		<Button href="/content/{collectionSlug}/new" variant="primary" size="sm">
+			<Icon name="plus" size={14} />
+			New Record
+		</Button>
 	</EmptyState>
 {:else}
 	<div class="card overflow-hidden">
 		<div class="overflow-x-auto">
-			<table class="text-sm w-full">
-				<thead>
-					<tr style="border-bottom: 1px solid var(--border); background: var(--surface-alt)">
-						<th
-							class="px-4 py-3 text-xs font-semibold tracking-wide text-left uppercase"
-							style="color: var(--text-muted)"
-						>
-							ID
-						</th>
-						{#each displayFields as field}
-							<th
-								class="px-4 py-3 text-xs font-semibold tracking-wide text-left whitespace-nowrap uppercase"
-								style="color: var(--text-muted)"
-							>
-								{#if onSortClick}
-									<button
-										type="button"
-										class="gap-2 flex max-w-full items-center text-left transition hover:opacity-90"
-										style="color: var(--text-muted)"
-										onclick={() => onSortClick?.(field.key)}
-									>
-										<span class="truncate">{field.label || field.key}</span>
-										<Badge type={field.type} />
-										<span class="shrink-0 text-[10px] leading-none" aria-hidden="true">
-											{#if sortParam === field.key}
-												<span style="color: var(--brand)">▲</span>
-											{:else if sortParam === `-${field.key}`}
-												<span style="color: var(--brand)">▼</span>
-											{:else}
-												<span class="opacity-35">⇅</span>
-											{/if}
-										</span>
-									</button>
-								{:else}
-									<div class="gap-2 flex items-center">
-										{field.label || field.key}
-										<Badge type={field.type} />
-									</div>
-								{/if}
-							</th>
-						{/each}
-						<th
-							class="px-4 py-3 text-xs font-semibold tracking-wide text-right uppercase"
-							style="color: var(--text-muted)"
-						>
-							Actions
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each records as record}
-						{@const id = getRecordId(record)}
-						<tr
-							class="border-b transition-colors last:border-0"
-							style="border-color: var(--border)"
-							onmouseenter={(e) =>
-								((e.currentTarget as HTMLElement).style.background = 'var(--surface-alt)')}
-							onmouseleave={(e) =>
-								((e.currentTarget as HTMLElement).style.background = 'transparent')}
-						>
-							<!-- ID -->
-							<td class="px-4 py-3">
-								<code
-									class="rounded px-1.5 py-0.5 text-xs font-mono"
-									style="background: var(--surface-alt); color: var(--text-muted)"
-									>{id.slice(-8)}</code
+			<table {...vm.current.tableAttrs} class="w-full border-collapse text-sm">
+				<thead {...vm.current.tableHeadAttrs}>
+					{#each vm.current.headerRows as headerRow (headerRow.id)}
+						<tr class="border-b border-[var(--border)] bg-[var(--surface-alt)]">
+							{#each headerRow.cells as cell (cell.id)}
+								<th
+									class="px-4 py-3 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase whitespace-nowrap {cell.id === '_actions'
+										? 'text-right'
+										: 'text-left'}"
 								>
-							</td>
-
-							<!-- Fields -->
-							{#each displayFields as field}
-								<td class="px-4 py-3 max-w-xs" style="color: var(--text-primary)">
-									{#if field.type === 'image' && record[field.key]}
-										{@const imgPath = Array.isArray(record[field.key])
-											? (record[field.key] as string[])[0]
-											: record[field.key]}
-										{#if imgPath}
-											<img
-												src={getFileUrl(imgPath as string)}
-												alt={field.label}
-												class="h-8 w-8 rounded object-cover"
-											/>
-										{:else}
-											<span class="text-xs opacity-50">—</span>
-										{/if}
-									{:else if field.type === 'bool' || field.type === 'toggle'}
-										<span class={record[field.key] ? 'text-green-500' : 'text-red-400'}>
-											{record[field.key] ? '✓ Yes' : '✗ No'}
-										</span>
-									{:else}
-										<span class="block truncate">{formatValue(record[field.key])}</span>
-									{/if}
+									<Render of={cell.render()} />
+								</th>
+							{/each}
+						</tr>
+					{/each}
+				</thead>
+				<tbody {...vm.current.tableBodyAttrs}>
+					{#each vm.current.pageRows as row (row.id)}
+						<tr
+							class="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-alt)]"
+						>
+							{#each row.cells as cell (cell.id)}
+								<td
+									class="px-4 py-3 text-[var(--text-primary)] {cell.id === '_actions'
+										? 'text-right'
+										: ''}"
+								>
+									<Render of={cell.render()} />
 								</td>
 							{/each}
-
-							<!-- Actions -->
-							<td class="px-4 py-3 text-right">
-								<div class="gap-2 flex items-center justify-end">
-									{#if canUpdate}
-										<a
-											href="/content/{collectionSlug}/{id}"
-											class="h-7 gap-1 rounded-lg px-2.5 text-xs font-medium inline-flex items-center transition hover:bg-[--surface-hover]"
-											style="color: var(--brand)">Edit</a
-										>
-									{/if}
-									{#if canDelete}
-										<button
-											onclick={() => (deleteTarget = id)}
-											class="h-7 w-7 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition"
-											title="Delete record">🗑</button
-										>
-									{/if}
-									{#if !canUpdate && !canDelete}
-										<span class="text-xs text-[--text-muted]">Read only</span>
-									{/if}
-								</div>
-							</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -207,12 +232,11 @@
 
 		<!-- Footer -->
 		<div
-			class="px-4 py-3 text-xs flex items-center justify-between border-t"
-			style="border-color: var(--border); color: var(--text-muted); background: var(--surface-alt)"
+			class="flex items-center justify-between border-t border-[var(--border)] bg-[var(--surface-alt)] px-4 py-2.5 text-xs text-[var(--text-muted)]"
 		>
-			<span
-				>{totalCount ?? records.length} record{(totalCount ?? records.length) !== 1 ? 's' : ''} total</span
-			>
+			<span>
+				{totalCount ?? records.length} record{(totalCount ?? records.length) !== 1 ? 's' : ''} total
+			</span>
 			{#if fields.length > 8}
 				<span>{fields.length - displayFields.length} columns hidden</span>
 			{/if}

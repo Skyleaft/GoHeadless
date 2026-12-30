@@ -1,8 +1,12 @@
 <script lang="ts">
+	import { flip } from 'svelte/animate';
+	import { fade, slide } from 'svelte/transition';
+	import { Collapsible } from 'melt/builders';
 	import { page } from '$app/state';
 	import { collectionsStore } from '$lib/stores/collections';
 	import { auth } from '$lib/stores/auth';
-	import Spinner from './Spinner.svelte';
+	import Icon, { type IconName } from './Icon.svelte';
+	import { MOTION } from './motion';
 
 	interface Props {
 		collapsed?: boolean;
@@ -10,15 +14,16 @@
 	let { collapsed = $bindable(false) }: Props = $props();
 
 	let collections = $derived($collectionsStore);
+	const collectionsSection = new Collapsible({ open: true });
 
-	const navItems = [
-		{ href: '/', icon: '⊞', label: 'Dashboard' },
-		{ href: '/collections', icon: '🗂', label: 'Collections' }
+	const navItems: { href: string; icon: IconName; label: string }[] = [
+		{ href: '/', icon: 'dashboard', label: 'Dashboard' },
+		{ href: '/collections', icon: 'collections', label: 'Collections' }
 	];
 
-	const adminItems = [
-		{ href: '/admin/users', icon: '👥', label: 'Users' },
-		{ href: '/admin/roles', icon: '🛡️', label: 'Roles' }
+	const adminItems: { href: string; icon: IconName; label: string }[] = [
+		{ href: '/admin/users', icon: 'users', label: 'Users' },
+		{ href: '/admin/roles', icon: 'shield', label: 'Roles' }
 	];
 
 	function isActive(href: string) {
@@ -28,162 +33,163 @@
 </script>
 
 <aside
-	class="sidebar fixed z-50 flex flex-col rounded-[2rem] transition-all duration-300"
-	style="
-		left: 1rem;
-		top: 1rem;
-		bottom: 1rem;
-		width: {collapsed ? '80px' : 'var(--sidebar-width)'};
-		background: rgba(var(--surface-rgb), 0.7);
-		backdrop-filter: blur(24px);
-		box-shadow: var(--shadow-xl);
-		border: 1px solid var(--border);
-		overflow: hidden;
-	"
+	class="fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-200"
+	style="width: {collapsed ? 'var(--sidebar-collapsed-width)' : 'var(--sidebar-width)'};"
 >
 	<!-- Brand -->
 	<div
-		class="gap-3 flex items-center {collapsed ? 'justify-center' : 'px-6'}"
-		style="height: 80px; min-height: 80px;"
+		class="flex shrink-0 items-center border-b border-[var(--border)] {collapsed
+			? 'justify-center px-0'
+			: 'gap-3 px-5'}"
+		style="height: var(--topbar-height);"
 	>
 		<div
-			class="h-11 w-11 rounded-2xl text-sm font-black text-white shadow-lg flex flex-shrink-0 items-center justify-center transition-transform hover:scale-105 active:scale-95"
-			style="background: linear-gradient(135deg, var(--brand), #7c3aed)"
+			class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--brand)] text-xs font-bold tracking-tight text-white shadow-sm"
 		>
 			GH
 		</div>
 		{#if !collapsed}
-			<div class="leading-tight animate-fade-in flex flex-col overflow-hidden">
-				<span class="text-base font-bold truncate" style="color: var(--text-primary)"
-					>GoHeadless</span
-				>
-				<span
-					class="text-xs font-medium tracking-wide uppercase opacity-60"
-					style="color: var(--text-muted)">Admin Panel</span
-				>
+			<div class="flex min-w-0 flex-col leading-tight">
+				<span class="truncate text-sm font-semibold text-[var(--text-primary)]">GoHeadless</span>
+				<span class="text-[11px] text-[var(--text-muted)]">Admin Console</span>
 			</div>
 		{/if}
 	</div>
 
-	<!-- Nav -->
-	<nav class="gap-1.5 p-3 flex flex-shrink-0 flex-col">
-		{#each navItems as item}
-			<a
-				href={item.href}
-				class="rounded-2xl px-3 py-2.5 group flex items-center transition-all duration-150 {collapsed
-					? 'justify-center'
-					: 'gap-3'}"
-				style="
-					color: {isActive(item.href) ? 'var(--brand)' : 'var(--text-secondary)'};
-					background: {isActive(item.href) ? 'var(--brand-light)' : 'transparent'};
-				"
-				onmouseenter={(e) => {
-					if (!isActive(item.href))
-						(e.currentTarget as HTMLElement).style.background = 'var(--surface-alt)';
-				}}
-				onmouseleave={(e) => {
-					if (!isActive(item.href))
-						(e.currentTarget as HTMLElement).style.background = 'transparent';
-				}}
-			>
-				<span class="text-xl flex-shrink-0 transition-transform group-hover:scale-110"
-					>{item.icon}</span
-				>
-				{#if !collapsed}
-					<span class="font-bold tracking-tight truncate">{item.label}</span>
-				{/if}
-			</a>
-		{/each}
-	</nav>
-
-	{#if $auth.user?.is_initial_admin}
-		<div class="px-6 py-2 mt-2 {collapsed ? 'hidden' : ''}">
-			<span class="section-title font-black text-[10px] opacity-40">Management</span>
-		</div>
-		<nav class="gap-1.5 px-3 flex flex-shrink-0 flex-col">
-			{#each adminItems as item}
+	<!-- Primary Navigation -->
+	<div class="flex flex-1 flex-col overflow-y-auto px-3 py-4">
+		<nav class="flex flex-col gap-1">
+			{#each navItems as item}
+				{@const active = isActive(item.href)}
 				<a
 					href={item.href}
-					class="rounded-2xl px-3 py-2.5 group flex items-center transition-all duration-150 {collapsed
-						? 'justify-center'
-						: 'gap-3'}"
-					style="
-						color: {isActive(item.href) ? 'var(--brand)' : 'var(--text-secondary)'};
-						background: {isActive(item.href) ? 'var(--brand-light)' : 'transparent'};
-					"
-					onmouseenter={(e) => {
-						if (!isActive(item.href))
-							(e.currentTarget as HTMLElement).style.background = 'var(--surface-alt)';
-					}}
-					onmouseleave={(e) => {
-						if (!isActive(item.href))
-							(e.currentTarget as HTMLElement).style.background = 'transparent';
-					}}
+					title={collapsed ? item.label : undefined}
+					class="flex h-9 items-center rounded-lg text-sm font-medium transition-colors {collapsed
+						? 'justify-center px-0'
+						: 'gap-2.5 px-3'} {active
+						? 'bg-[var(--brand-light)] text-[var(--brand)]'
+						: 'text-[var(--text-secondary)] hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]'}"
 				>
-					<span class="text-xl flex-shrink-0 transition-transform group-hover:scale-110"
-						>{item.icon}</span
-					>
+					<Icon name={item.icon} size={17} />
 					{#if !collapsed}
-						<span class="font-bold tracking-tight truncate">{item.label}</span>
+						<span class="truncate">{item.label}</span>
 					{/if}
 				</a>
 			{/each}
 		</nav>
-	{/if}
 
-	<hr style="border-color: var(--border); margin: 0" />
-
-	<!-- Collections list -->
-	{#if !collapsed}
-		<div class="pt-3 flex flex-1 flex-col overflow-hidden">
-			<div class="px-4 pb-2 flex items-center justify-between">
-				<span class="section-title">Collections</span>
-				<a
-					href="/collections/new"
-					title="New Collection"
-					class="h-6 w-6 rounded-md text-base flex items-center justify-center transition-all hover:text-[var(--brand)]"
-					style="color: var(--text-muted)">+</a
-				>
+		<!-- Management -->
+		{#if $auth.user?.is_initial_admin}
+			<div class="mt-6">
+				{#if !collapsed}
+					<div class="section-title mb-2 px-3">Management</div>
+				{/if}
+				<nav class="flex flex-col gap-1">
+					{#each adminItems as item}
+						{@const active = isActive(item.href)}
+						<a
+							href={item.href}
+							title={collapsed ? item.label : undefined}
+							class="flex h-9 items-center rounded-lg text-sm font-medium transition-colors {collapsed
+								? 'justify-center px-0'
+								: 'gap-2.5 px-3'} {active
+								? 'bg-[var(--brand-light)] text-[var(--brand)]'
+								: 'text-[var(--text-secondary)] hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]'}"
+						>
+							<Icon name={item.icon} size={17} />
+							{#if !collapsed}
+								<span class="truncate">{item.label}</span>
+							{/if}
+						</a>
+					{/each}
+				</nav>
 			</div>
-			<div class="px-3 pb-3 flex-1 overflow-y-auto">
-				{#each collections as col}
-					<a
-						href="/content/{col.slug}"
-						class="gap-2 rounded-lg px-3 py-2 text-sm flex items-center transition-all duration-150"
-						style="
-							color: {page.url.pathname.includes(col.slug) ? 'var(--brand)' : 'var(--text-secondary)'};
-							background: {page.url.pathname.includes(col.slug) ? 'var(--brand-light)' : 'transparent'};
-						"
-						onmouseenter={(e) => {
-							if (!page.url.pathname.includes(col.slug))
-								(e.currentTarget as HTMLElement).style.background = 'var(--surface-alt)';
-						}}
-						onmouseleave={(e) => {
-							if (!page.url.pathname.includes(col.slug))
-								(e.currentTarget as HTMLElement).style.background = 'transparent';
-						}}
+		{/if}
+
+		<!-- Collections quick access -->
+		{#if !collapsed}
+			<div transition:slide={{ duration: MOTION.base, easing: MOTION.easeOut }} class="mt-6 flex min-h-0 flex-1 flex-col">
+				<div class="mb-2 flex items-center justify-between px-3">
+					<button
+						{...collectionsSection.trigger}
+						type="button"
+						class="section-title flex cursor-pointer items-center gap-1 transition-colors hover:text-[var(--text-primary)]"
 					>
-						<span class="text-xs flex-shrink-0" style="color: var(--text-muted)">▸</span>
-						<span class="truncate">{col.name}</span>
+						<Icon
+							name="chevron-down"
+							size={12}
+							class="transition-transform duration-150 {collectionsSection.open ? '' : '-rotate-90'}"
+						/>
+						<span>Content</span>
+					</button>
+					<a
+						href="/collections/new"
+						title="New Collection"
+						class="flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--brand)]"
+					>
+						<Icon name="plus" size={14} />
 					</a>
-				{:else}
-					<p class="px-3 py-2 text-xs" style="color: var(--text-muted)">No collections yet</p>
-				{/each}
+				</div>
+				{#if collectionsSection.open}
+				<div
+					{...collectionsSection.content}
+					transition:slide={{ duration: MOTION.fast, easing: MOTION.easeOut }}
+					class="flex flex-col gap-0.5 overflow-y-auto"
+				>
+					{#each collections as col (col.slug)}
+						{@const active = page.url.pathname.startsWith(`/content/${col.slug}`)}
+						<a
+							animate:flip={{ duration: MOTION.base, easing: MOTION.easeOut }}
+							in:fade={{ duration: MOTION.fast }}
+							href="/content/{col.slug}"
+							class="flex h-8 items-center gap-2 rounded-lg px-3 text-sm transition-colors {active
+								? 'bg-[var(--brand-light)] font-medium text-[var(--brand)]'
+								: 'text-[var(--text-secondary)] hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]'}"
+						>
+							<span
+								class="h-1.5 w-1.5 shrink-0 rounded-full {active
+									? 'bg-[var(--brand)]'
+									: 'bg-[var(--border-strong)]'}"
+							></span>
+							<span class="truncate">{col.name}</span>
+						</a>
+					{:else}
+						<p class="px-3 py-1.5 text-xs text-[var(--text-muted)]">No collections yet</p>
+					{/each}
+				</div>
+				{/if}
 			</div>
-		</div>
-	{/if}
+		{/if}
+	</div>
 
-	<!-- Collapse toggle -->
-	<div class="p-4">
+	<!-- Footer -->
+	<div class="flex shrink-0 flex-col gap-1 border-t border-[var(--border)] p-3">
+		<a
+			href="/design-system"
+			title={collapsed ? 'Design System' : undefined}
+			class="flex h-9 items-center rounded-lg text-sm font-medium transition-colors {collapsed
+				? 'justify-center px-0'
+				: 'gap-2.5 px-3'} {isActive('/design-system')
+				? 'bg-[var(--brand-light)] text-[var(--brand)]'
+				: 'text-[var(--text-secondary)] hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]'}"
+		>
+			<Icon name="palette" size={17} />
+			{#if !collapsed}
+				<span class="truncate">Design System</span>
+			{/if}
+		</a>
 		<button
+			type="button"
 			onclick={() => (collapsed = !collapsed)}
-			class="gap-3 rounded-xl px-3 py-2.5 text-sm font-medium group flex w-full items-center justify-center transition-all hover:bg-[var(--surface-alt)] hover:text-[var(--brand)]"
-			style="color: var(--text-secondary)"
+			class="flex h-9 w-full cursor-pointer items-center rounded-lg text-sm font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)] {collapsed
+				? 'justify-center px-0'
+				: 'gap-2.5 px-3'}"
 			title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
 		>
-			<span class="text-lg transition-transform group-hover:scale-110">{collapsed ? '→' : '←'}</span
-			>
-			{#if !collapsed}<span class="animate-fade-in">Collapse Sidebar</span>{/if}
+			<Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={17} />
+			{#if !collapsed}
+				<span>Collapse</span>
+			{/if}
 		</button>
 	</div>
 </aside>

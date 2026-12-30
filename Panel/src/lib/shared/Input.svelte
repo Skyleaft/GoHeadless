@@ -9,7 +9,9 @@
 		placeholder?: string;
 		required?: boolean;
 		disabled?: boolean;
+		autocomplete?: string;
 		class?: string;
+		inputClass?: string;
 		onchange?: (e: Event) => void;
 		oninput?: (e: Event) => void;
 	}
@@ -24,48 +26,46 @@
 		placeholder,
 		required = false,
 		disabled = false,
+		autocomplete,
 		class: cls = '',
+		inputClass = '',
 		onchange,
 		oninput
 	}: Props = $props();
 
-	const inputId = id ?? `input-${Math.random().toString(36).slice(2)}`;
+	const fallbackId = `input-${Math.random().toString(36).slice(2, 9)}`;
+	const inputId = $derived(id ?? fallbackId);
 </script>
 
 <div class="flex flex-col gap-1.5 {cls}">
 	{#if label}
 		<label
 			for={inputId}
-			class="text-[10px] font-black uppercase tracking-[0.15em] opacity-50 px-1"
-			style="color: var(--text-primary)"
+			class="text-xs font-medium text-[var(--text-primary)]"
 		>
 			{label}
-			{#if required}<span class="text-[var(--brand)] ml-1">●</span>{/if}
+			{#if required}<span class="ml-0.5 text-[var(--danger)]">*</span>{/if}
 		</label>
 	{/if}
 
 	<input
-		{id}
+		id={inputId}
 		{type}
 		{placeholder}
 		{required}
 		{disabled}
+		autocomplete={autocomplete as any}
 		bind:value
 		{onchange}
 		{oninput}
-		class="w-full h-12 rounded-2xl px-4 text-sm font-bold transition-all duration-200 border-2 focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/10"
-		style="
-			background: var(--surface-alt);
-			color: var(--text-primary);
-			border-color: {error ? '#ef4444' : 'transparent'};
-			box-shadow: {error ? 'var(--shadow-sm)' : 'inset 0 2px 4px rgba(0,0,0,0.02)'};
-		"
+		class="h-9 w-full rounded-lg border bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors duration-150 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 {error
+			? 'border-[var(--danger)] focus:border-[var(--danger)] focus:ring-[var(--danger)]/20'
+			: 'border-[var(--border)] hover:border-[var(--border-strong)] focus:border-[var(--brand)] focus:ring-[var(--brand)]/20'} {inputClass}"
 	/>
 
-	{#if description && !error}
-		<p class="text-xs" style="color: var(--text-muted)">{description}</p>
-	{/if}
 	{#if error}
-		<p class="text-xs text-red-500">{error}</p>
+		<p class="text-xs text-[var(--danger)]">{error}</p>
+	{:else if description}
+		<p class="text-xs text-[var(--text-muted)]">{description}</p>
 	{/if}
 </div>

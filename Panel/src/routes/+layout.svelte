@@ -1,7 +1,10 @@
 <script lang="ts">
 	import '../app.css';
 	import { onMount, type Snippet } from 'svelte';
+	import { fly } from 'svelte/transition';
+	import { page } from '$app/state';
 	import { app } from '$lib/app.svelte';
+	import { MOTION } from '$lib/shared/motion';
 	import Sidebar from '$lib/shared/Sidebar.svelte';
 	import Topbar from '$lib/shared/Topbar.svelte';
 	import Toast from '$lib/shared/Toast.svelte';
@@ -20,52 +23,38 @@
 </svelte:head>
 
 {#if !app.isInitialLoaded && !app.isAuthPage}
-	<div class="inset-0 fixed z-[9999] flex items-center justify-center bg-[--bg]">
-		<Spinner />
+	<div class="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-3 bg-[var(--bg)]">
+		<div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--brand)] text-sm font-bold text-white shadow-sm">
+			GH
+		</div>
+		<Spinner size="sm" />
 	</div>
 {:else if app.isAuthPage}
-	<main class="min-h-screen">
+	<main class="min-h-screen bg-[var(--bg)]">
 		{@render children()}
 	</main>
 {:else}
-	<div class="app-shell bg-[--bg]">
+	<div class="app-shell bg-[var(--bg)]">
 		<Sidebar bind:collapsed={sidebarCollapsed} />
 
 		<div
-			class="main-content transition-all duration-300"
+			class="main-content transition-[margin-left] duration-200"
 			style="margin-left: {sidebarCollapsed
-				? 'calc(80px + 2rem)'
-				: 'calc(var(--sidebar-width) + 2rem)'}"
+				? 'var(--sidebar-collapsed-width)'
+				: 'var(--sidebar-width)'};"
 		>
 			<Topbar />
-			<main class="page-content animate-fade-in">
-				{@render children()}
+			<main class="page-content">
+				<div class="mx-auto w-full max-w-7xl">
+					{#key page.url.pathname}
+						<div in:fly={{ y: 6, duration: MOTION.base, easing: MOTION.easeOut }}>
+							{@render children()}
+						</div>
+					{/key}
+				</div>
 			</main>
 		</div>
 	</div>
 {/if}
 
 <Toast />
-
-<style>
-	.app-shell {
-		display: flex;
-		height: 100vh;
-		overflow: hidden;
-	}
-
-	.main-content {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-		overflow: hidden;
-	}
-
-	.page-content {
-		flex: 1;
-		overflow-y: auto;
-		padding: 2rem;
-		scroll-behavior: smooth;
-	}
-</style>

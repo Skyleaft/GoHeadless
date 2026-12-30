@@ -1,16 +1,39 @@
 <script lang="ts">
+	import { flip } from 'svelte/animate';
+	import { fade, scale } from 'svelte/transition';
+	import {
+		createTable,
+		createSnippetRender,
+		Render
+	} from '@humanspeak/svelte-headless-table';
 	import type { Collection } from '$lib/types/collection';
-	import Badge from '$lib/shared/Badge.svelte';
-	import ConfirmDialog from '$lib/shared/ConfirmDialog.svelte';
-	import EmptyState from '$lib/shared/EmptyState.svelte';
+	import {
+		Badge,
+		Button,
+		Card,
+		ConfirmDialog,
+		EmptyState,
+		Icon,
+		MOTION
+	} from '$lib/shared';
 
 	interface Props {
 		collections: Collection[];
+		viewMode?: 'grid' | 'table';
+		searchQuery?: string;
+		onClearSearch?: () => void;
 		ondelete?: (slug: string) => void;
 		loading?: boolean;
 	}
 
-	let { collections, ondelete, loading = false }: Props = $props();
+	let {
+		collections,
+		viewMode = 'grid',
+		searchQuery = '',
+		onClearSearch,
+		ondelete,
+		loading = false
+	}: Props = $props();
 
 	let deleteTarget = $state<string | null>(null);
 	let deleteLoading = $state(false);
@@ -26,164 +49,252 @@
 		deleteLoading = false;
 		deleteTarget = null;
 	}
+
+	const table = createTable<Collection>(() => collections);
+
+	let columns = $derived([
+		table.display({
+			id: 'collection',
+			header: 'Collection',
+			cell: ({ row }) =>
+				createSnippetRender(collectionCell, row.isData() ? row.original : null)
+		}),
+		table.column({
+			id: 'fields',
+			header: 'Fields',
+			accessor: (c) => c.fields.length,
+			cell: ({ value }) => createSnippetRender(fieldsCountCell, Number(value ?? 0))
+		}),
+		table.column({
+			id: 'access',
+			header: 'Access',
+			accessor: (c) => Boolean(c.access?.is_public),
+			cell: ({ value }) => createSnippetRender(accessCell, Boolean(value))
+		}),
+		table.display({
+			id: 'actions',
+			header: 'Actions',
+			cell: ({ row }) =>
+				createSnippetRender(actionsCell, row.isData() ? row.original : null)
+		})
+	]);
+
+	let vm = $derived(
+		table.createViewModel(columns, {
+			rowDataId: (c) => c.slug,
+			reuseKey: 'collections-list'
+		})
+	);
 </script>
+
+{#snippet collectionCell(col: Collection | null)}
+	{#if col}
+		<div class="flex items-center gap-3">
+			<div
+				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-light)] text-[var(--brand)]"
+			>
+				<Icon name="collections" size={16} />
+			</div>
+			<div class="min-w-0">
+				<a
+					href="/content/{col.slug}"
+					class="block truncate font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--brand)]"
+				>
+					{col.name}
+				</a>
+				<span class="block truncate font-mono text-[11px] text-[var(--text-muted)]">
+					/{col.slug}
+				</span>
+			</div>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet fieldsCountCell(count: number)}
+	<Badge variant="default">
+		{count} field{count !== 1 ? 's' : ''}
+	</Badge>
+{/snippet}
+
+{#snippet accessCell(isPublic: boolean)}
+	<Badge variant={isPublic ? 'success' : 'default'}>
+		{isPublic ? 'Public' : 'Restricted'}
+	</Badge>
+{/snippet}
+
+{#snippet actionsCell(col: Collection | null)}
+	{#if col}
+		<div class="flex items-center justify-end gap-1">
+			<Button href="/content/{col.slug}" variant="ghost" size="sm">
+				Content
+			</Button>
+			<a
+				href="/collections/{col.slug}/edit"
+				class="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
+				title="Edit schema"
+				aria-label="Edit {col.name}"
+			>
+				<Icon name="edit" size={14} />
+			</a>
+			<button
+				type="button"
+				onclick={() => confirmDelete(col.slug)}
+				class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-bg)] hover:text-[var(--danger)]"
+				title="Delete collection"
+				aria-label="Delete {col.name}"
+			>
+				<Icon name="trash" size={14} />
+			</button>
+		</div>
+	{/if}
+{/snippet}
 
 {#if collections.length === 0 && !loading}
 	<EmptyState
-		icon="🗂"
-		title="No collections yet"
-		description="Create your first collection to start managing dynamic content."
+		icon="collections"
+		title={searchQuery ? 'No matching collections' : 'No collections yet'}
+		description={searchQuery
+			? `No collections match "${searchQuery}".`
+			: 'Create your first collection to start managing dynamic content.'}
 	>
-		{#snippet children()}
-			<a
-				href="/collections/new"
-				class="gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white hover:-translate-y-0.5 shadow-lg hover:shadow-xl inline-flex items-center shadow-[--brand]/20 transition-all hover:shadow-[--brand]/30"
-				style="background: var(--brand)"
-			>
-				+ New Collection
-			</a>
-		{/snippet}
+		{#if searchQuery && onClearSearch}
+			<Button variant="outline" size="sm" onclick={onClearSearch}>Clear search</Button>
+		{:else}
+			<Button href="/collections/new" variant="primary" size="sm">
+				<Icon name="plus" size={14} />
+				New Collection
+			</Button>
+		{/if}
 	</EmptyState>
-{:else}
-	<div class="gap-6 sm:grid-cols-2 xl:grid-cols-3 grid grid-cols-1">
-		{#each collections as col}
-			<div
-				class="group hover:-translate-y-1 hover:shadow-xl relative flex flex-col overflow-hidden rounded-[1.25rem] border transition-all duration-300"
-				style="background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-sm);"
-			>
-				<!-- Subtle branded glow on hover -->
-				<div
-					class="inset-0 pointer-events-none absolute opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-					style="background: linear-gradient(135deg, var(--brand-light) 0%, transparent 60%);"
-				></div>
-
-				<div class="p-6 relative z-10 flex flex-1 flex-col">
-					<!-- Top row: Icon and Actions -->
-					<div class="mb-5 gap-4 flex items-start justify-between">
-						<div
-							class="h-12 w-12 flex flex-shrink-0 items-center justify-center rounded-[0.85rem] border transition-transform duration-300 group-hover:scale-105"
-							style="background: var(--surface-alt); border-color: var(--border); color: var(--brand)"
+{:else if viewMode === 'table'}
+	<div in:fade={{ duration: MOTION.fast }} class="card overflow-hidden">
+		<div class="overflow-x-auto">
+			<table {...vm.current.tableAttrs} class="w-full border-collapse text-sm">
+				<thead {...vm.current.tableHeadAttrs}>
+					{#each vm.current.headerRows as headerRow (headerRow.id)}
+						<tr class="border-b border-[var(--border)] bg-[var(--surface-alt)]">
+							{#each headerRow.cells as cell (cell.id)}
+								<th
+									class="px-5 py-3 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase whitespace-nowrap {cell.id === 'actions'
+										? 'text-right'
+										: 'text-left'}"
+								>
+									<Render of={cell.render()} />
+								</th>
+							{/each}
+						</tr>
+					{/each}
+				</thead>
+				<tbody {...vm.current.tableBodyAttrs}>
+					{#each vm.current.pageRows as row (row.id)}
+						<tr
+							class="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-alt)]"
 						>
-							<svg
-								class="h-6 w-6"
-								fill="none"
-								stroke="currentColor"
-								viewBox="0 0 24 24"
-								stroke-width="1.75"
-							>
-								<path
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z"
-								/>
-							</svg>
+							{#each row.cells as cell (cell.id)}
+								<td
+									class="px-5 py-3.5 text-[var(--text-primary)] {cell.id === 'actions'
+										? 'text-right'
+										: ''}"
+								>
+									<Render of={cell.render()} />
+								</td>
+							{/each}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+		<div class="border-t border-[var(--border)] bg-[var(--surface-alt)] px-5 py-2.5 text-xs text-[var(--text-muted)]">
+			{collections.length} collection{collections.length !== 1 ? 's' : ''}
+		</div>
+	</div>
+{:else}
+	<div
+		in:fade={{ duration: MOTION.fast }}
+		class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+	>
+		{#each collections as col (col.slug)}
+			<div
+				animate:flip={{ duration: MOTION.base, easing: MOTION.easeOut }}
+				in:scale={{ start: 0.96, duration: MOTION.fast, easing: MOTION.easeOut }}
+			>
+				<Card interactive padding="md" class="flex h-full flex-col">
+					<!-- Header row -->
+					<div class="flex items-start justify-between gap-3">
+						<div
+							class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-light)] text-[var(--brand)]"
+						>
+							<Icon name="collections" size={18} />
 						</div>
-
-						<div class="flex items-center gap-1 opacity-0 transition-all group-hover:opacity-100">
+						<div class="flex items-center gap-1">
 							<a
 								href="/collections/{col.slug}/edit"
-								class="h-8 w-8 rounded-lg text-blue-400 hover:bg-blue-50 hover:text-blue-500 dark:hover:bg-blue-500/10 flex items-center justify-center transition-all"
+								class="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
 								title="Edit schema"
+								aria-label="Edit {col.name}"
 							>
-								<svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-									<path
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										stroke-width="2"
-										d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-									/>
-								</svg>
+								<Icon name="edit" size={14} />
 							</a>
-
 							<button
 								type="button"
 								onclick={() => confirmDelete(col.slug)}
-								class="h-8 w-8 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10 flex items-center justify-center transition-all"
+								class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-bg)] hover:text-[var(--danger)]"
 								title="Delete collection"
+								aria-label="Delete {col.name}"
 							>
-								<svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-									<path
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										stroke-width="2"
-										d="M19 7l-.867 12.142A2 2 0 0 1 16.138 21H7.862a2 2 0 0 1-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3M4 7h16"
-									/>
-								</svg>
+								<Icon name="trash" size={14} />
 							</button>
 						</div>
 					</div>
 
-					<!-- Content -->
-					<div class="mb-2 gap-1.5 flex flex-col">
-						<h3
-							class="font-bold tracking-tight truncate text-[1.15rem]"
-							style="color: var(--text-primary)"
-						>
-							{col.name}
-						</h3>
-						<div class="gap-2.5 flex items-center">
-							<code
-								class="rounded-md px-2 py-0.5 text-xs font-mono font-medium truncate"
-								style="background: var(--surface-alt); color: var(--text-muted)">/{col.slug}</code
-							>
-							<span class="text-xs font-medium" style="color: var(--text-muted)">
-								• {col.fields.length} schema block{col.fields.length !== 1 ? 's' : ''}
+					<!-- Title & Slug -->
+					<div class="mt-4">
+						<div class="flex items-center justify-between gap-2">
+							<h3 class="truncate text-base font-semibold text-[var(--text-primary)]">
+								{col.name}
+							</h3>
+							<Badge variant={col.access?.is_public ? 'success' : 'default'}>
+								{col.access?.is_public ? 'Public' : 'Restricted'}
+							</Badge>
+						</div>
+						<div class="mt-1 flex items-center gap-2">
+							<code class="rounded bg-[var(--surface-alt)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+								/{col.slug}
+							</code>
+							<span class="text-xs text-[var(--text-muted)]">
+								{col.fields.length} field{col.fields.length !== 1 ? 's' : ''}
 							</span>
 						</div>
+						{#if col.description}
+							<p class="mt-2 line-clamp-2 text-sm text-[var(--text-secondary)]">
+								{col.description}
+							</p>
+						{/if}
 					</div>
 
-					{#if col.description}
-						<p class="mt-1 text-sm line-clamp-2" style="color: var(--text-secondary)">
-							{col.description}
-						</p>
-					{/if}
-
-					<!-- Fields preview -->
-					<div class="pt-6 gap-1.5 mt-auto flex flex-wrap">
+					<!-- Field types preview -->
+					<div class="mt-4 flex flex-wrap gap-1.5">
 						{#each col.fields.slice(0, 4) as field}
 							<Badge type={field.type} />
 						{/each}
 						{#if col.fields.length > 4}
-							<span
-								class="rounded-lg px-2.5 py-0.5 font-semibold inline-flex items-center text-[0.7rem]"
-								style="background: var(--surface-alt); color: var(--text-muted)"
-								>+{col.fields.length - 4}</span
-							>
+							<Badge variant="default">+{col.fields.length - 4}</Badge>
 						{/if}
 						{#if col.fields.length === 0}
-							<span class="text-xs italic" style="color: var(--text-muted)"
-								>Unconfigured schema</span
-							>
+							<span class="text-xs italic text-[var(--text-muted)]">No fields defined</span>
 						{/if}
 					</div>
-				</div>
 
-				<!-- Floating Action Footer -->
-				<div
-					class="p-2 relative z-10 border-t transition-colors duration-300"
-					style="border-color: var(--border); background: transparent"
-				>
-					<a
-						href="/content/{col.slug}"
-						class="gap-2 rounded-xl py-3 text-sm font-semibold flex w-full items-center justify-center transition-all hover:bg-[--brand-light]"
-						style="color: var(--brand)"
-					>
-						Manage Content
-						<svg
-							class="h-4 w-4 group-hover:translate-x-1 transition-transform duration-300"
-							fill="none"
-							stroke="currentColor"
-							viewBox="0 0 24 24"
-						>
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								stroke-width="2.5"
-								d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"
-							/>
-						</svg>
-					</a>
-				</div>
+					<!-- Footer -->
+					<div class="mt-auto pt-4">
+						<div class="border-t border-[var(--border)] pt-3">
+							<Button href="/content/{col.slug}" variant="outline" size="sm" class="w-full justify-between">
+								<span>Manage Content</span>
+								<Icon name="arrow-right" size={14} />
+							</Button>
+						</div>
+					</div>
+				</Card>
 			</div>
 		{/each}
 	</div>
@@ -192,7 +303,7 @@
 <ConfirmDialog
 	open={!!deleteTarget}
 	title="Delete collection"
-	message="This will permanently delete the '{deleteTarget}' collection definition. Records in this collection will NOT be removed from the database."
+	message="This will permanently delete the &quot;{deleteTarget ?? ''}&quot; collection definition. Records in this collection will NOT be removed from the database."
 	confirmLabel="Delete"
 	loading={deleteLoading}
 	onconfirm={handleDelete}

@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { Dialog } from 'melt/builders';
 	import type { Snippet } from 'svelte';
+	import Icon from './Icon.svelte';
 
 	interface Props {
 		open?: boolean;
@@ -13,8 +14,6 @@
 
 	let { open = $bindable(false), title, size = 'md', onclose, children, footer }: Props = $props();
 
-	let dialog: HTMLDialogElement;
-
 	const sizes = {
 		sm: 'max-w-sm',
 		md: 'max-w-lg',
@@ -22,69 +21,112 @@
 		xl: 'max-w-4xl'
 	};
 
+	// Track visual open state separately so `[data-open]` triggers enter/exit CSS transitions
+	let visualOpen = $state(false);
+	let closeTimer: ReturnType<typeof setTimeout> | undefined;
+
+	const dialog = new Dialog({
+		open: () => open,
+		onOpenChange: (next) => {
+			if (open !== next) {
+				open = next;
+				if (!next) onclose?.();
+			}
+		},
+		closeOnEscape: true,
+		closeOnOutsideClick: true,
+		scrollLock: true
+	});
+
+	// Sync controlled `open` prop with native <dialog> + Melt overlay popover + CSS transitions
 	$effect(() => {
-		if (!dialog) return;
+		const el = dialog.refs.get('content');
+		const overlay = dialog.refs.get('overlay');
+		if (!(el instanceof HTMLDialogElement)) return;
+
+		clearTimeout(closeTimer);
+
 		if (open) {
-			dialog.showModal();
+			if (overlay && !overlay.matches(':popover-open')) {
+				try {
+					overlay.showPopover();
+				} catch {
+					// ignore if already open
+				}
+			}
+			if (!el.open) {
+				el.showModal();
+			}
+			// Trigger CSS transition on next frame after top-layer promotion
+			requestAnimationFrame(() => {
+				visualOpen = true;
+			});
 		} else {
-			dialog.close();
+			visualOpen = false;
+			if (!el.open) {
+				if (overlay && overlay.matches(':popover-open')) {
+					try {
+						overlay.hidePopover();
+					} catch {
+						// ignore
+					}
+				}
+				return;
+			}
+			// Wait for exit transition (fallback timeout for reduced motion)
+			const duration = parseFloat(getComputedStyle(el).transitionDuration) * 1000 || 0;
+			closeTimer = setTimeout(() => {
+				if (!open) {
+					if (el.open) el.close();
+					if (overlay && overlay.matches(':popover-open')) {
+						try {
+							overlay.hidePopover();
+						} catch {
+							// ignore
+						}
+					}
+				}
+			}, duration + 20);
 		}
 	});
 
 	function handleClose() {
-		open = false;
-		onclose?.();
+		dialog.open = false;
 	}
-
-	function handleBackdrop(e: MouseEvent) {
-		if (e.target === dialog) handleClose();
-	}
-
-	onMount(() => {
-		dialog.addEventListener('cancel', handleClose);
-		return () => dialog.removeEventListener('cancel', handleClose);
-	});
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
+	{...dialog.overlay}
+	data-open={visualOpen ? '' : undefined}
+	class="modal-overlay"
+></div>
+
 <dialog
-	bind:this={dialog}
-	onclick={handleBackdrop}
-	class="modal-dialog rounded-2xl p-0 shadow-xl m-auto w-[calc(100%-2rem)] {sizes[
-		size
-	]} animate-scale-in"
-	style="
-		background: var(--surface);
-		border-color: var(--border);
-		color: var(--text-primary);
-	"
-	class:hidden={!open}
+	{...dialog.content}
+	data-open={visualOpen ? '' : undefined}
+	class="modal-dialog m-auto w-[calc(100%-2rem)] {sizes[size]} rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--text-primary)] shadow-xl"
 >
-	<!-- Header -->
 	{#if title}
-		<div class="px-8 py-6 flex items-center justify-between">
-			<h3 class="text-base font-semibold" style="color: var(--text-primary)">{title}</h3>
+		<div class="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+			<h3 class="text-base font-semibold text-[var(--text-primary)]">{title}</h3>
 			<button
+				type="button"
 				onclick={handleClose}
-				class="w-8 h-8 rounded-lg text-lg flex items-center justify-center transition-colors hover:bg-[--surface-alt]"
-				style="color: var(--text-muted)"
+				class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
 				aria-label="Close modal"
 			>
-				✕
+				<Icon name="x" size={16} />
 			</button>
 		</div>
 	{/if}
 
-	<!-- Body -->
-	<div class="p-6">
+	<div class="p-5">
 		{@render children()}
 	</div>
 
-	<!-- Footer -->
 	{#if footer}
 		<div
-			class="gap-3 px-8 py-6 rounded-b-2xl flex items-center justify-end"
-			style="background: var(--surface-alt)"
+			class="flex items-center justify-end gap-2 rounded-b-xl border-t border-[var(--border)] bg-[var(--surface-alt)] px-5 py-3.5"
 		>
 			{@render footer()}
 		</div>
@@ -92,30 +134,43 @@
 </dialog>
 
 <style>
+	.modal-overlay {
+		position: fixed;
+		inset: 0;
+		width: 100vw;
+		height: 100vh;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: rgba(15, 23, 42, 0.55);
+		backdrop-filter: blur(4px);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+	}
+
+	.modal-overlay[data-open] {
+		opacity: 1;
+	}
+
 	.modal-dialog {
 		position: fixed;
 		inset: 0;
 		max-height: 90vh;
 		overflow-y: auto;
+		opacity: 0;
+		transform: scale(0.95) translateY(8px);
+		transition:
+			opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+			transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+	}
+
+	.modal-dialog[data-open] {
+		opacity: 1;
+		transform: scale(1) translateY(0);
 	}
 
 	.modal-dialog::backdrop {
-		background: rgb(0 0 0 / 0.5);
-		backdrop-filter: blur(2px);
-	}
-
-	@keyframes scale-in {
-		from {
-			opacity: 0;
-			transform: scale(0.95) translateY(-8px);
-		}
-		to {
-			opacity: 1;
-			transform: scale(1) translateY(0);
-		}
-	}
-
-	.animate-scale-in {
-		animation: scale-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+		background: transparent;
 	}
 </style>

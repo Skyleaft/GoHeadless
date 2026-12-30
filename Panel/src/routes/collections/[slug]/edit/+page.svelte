@@ -4,7 +4,7 @@
 	import { collectionsStore } from '$lib/stores/collections';
 	import { collectionsApi } from '$lib/api/collections';
 	import CollectionForm from '$lib/features/collections/CollectionForm.svelte';
-	import Spinner from '$lib/shared/Spinner.svelte';
+	import { Button, EmptyState, Icon, PageHeader, Spinner } from '$lib/shared';
 	import type { Collection } from '$lib/types/collection';
 	import { toast } from '$lib/stores/toast';
 
@@ -16,11 +16,16 @@
 
 	let collection = $derived($collectionsStore.find((c) => c.slug === data.slug));
 	let loading = $state(false);
+	let fetching = $state(true);
 
 	$effect(() => {
-		if (!collection) {
-			collectionsStore.load();
+		if (collection) {
+			fetching = false;
+			return;
 		}
+		collectionsStore.load().finally(() => {
+			fetching = false;
+		});
 	});
 
 	async function handleSubmit(payload: Omit<Collection, 'id'>) {
@@ -31,7 +36,6 @@
 			toast.success('Collection updated successfully');
 			goto('/collections');
 		} catch (err: any) {
-			console.error(err);
 			toast.error(err.message || 'Failed to update collection');
 		} finally {
 			loading = false;
@@ -40,32 +44,44 @@
 </script>
 
 <svelte:head>
-	<title>Edit Collection - GoHeadless</title>
+	<title>Edit {collection?.name || data.slug} | GoHeadless CMS</title>
 </svelte:head>
 
-<div class="max-w-5xl mx-auto">
-	<div class="mb-8 gap-4 flex items-center justify-between">
-		<div>
-			<h1 class="text-3xl font-black tracking-tight" style="color: var(--text-primary)">
-				Edit Schema
-			</h1>
-			<p class="mt-2 text-sm font-medium opacity-60" style="color: var(--text-secondary)">
-				Update fields and access control for "{@html collection?.name || data.slug}"
-			</p>
-		</div>
-		<button
-			onclick={() => goto('/collections')}
-			class="gap-2 rounded-xl px-4 py-2 font-bold shadow-sm hover:bg-gray-50/50 flex items-center border transition-all"
-			style="background: var(--surface); border-color: var(--border); color: var(--text-secondary)"
-		>
-			Cancel
-		</button>
+<div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+	<div>
+		<Button href="/collections" variant="ghost" size="sm">
+			<Icon name="chevron-left" size={15} />
+			Back to Collections
+		</Button>
 	</div>
 
-	{#if !collection}
-		<div class="py-20 flex items-center justify-center">
-			<Spinner />
+	<PageHeader
+		title={collection ? `Edit ${collection.name}` : 'Edit Collection'}
+		description="Update fields, validation rules, and access control for /{data.slug}."
+	>
+		{#snippet actions()}
+			{#if collection}
+				<Button href="/content/{data.slug}" variant="outline" size="sm">
+					View Content
+					<Icon name="arrow-right" size={14} />
+				</Button>
+			{/if}
+		{/snippet}
+	</PageHeader>
+
+	{#if fetching && !collection}
+		<div class="card flex flex-col items-center justify-center gap-3 py-20">
+			<Spinner size="lg" />
+			<p class="text-sm text-[var(--text-muted)]">Loading collection schema…</p>
 		</div>
+	{:else if !collection}
+		<EmptyState
+			icon="collections"
+			title="Collection not found"
+			description="Could not find a collection with slug &quot;{data.slug}&quot;."
+		>
+			<Button href="/collections" variant="outline" size="sm">Return to Collections</Button>
+		</EmptyState>
 	{:else}
 		<CollectionForm initial={collection} isEditMode={true} {loading} onsubmit={handleSubmit} />
 	{/if}

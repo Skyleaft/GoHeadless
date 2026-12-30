@@ -4,6 +4,7 @@
 	import { collectionsStore } from '$lib/stores/collections';
 	import { toast } from '$lib/stores/toast';
 	import CollectionForm from '$lib/features/collections/CollectionForm.svelte';
+	import { Button, Icon, PageHeader } from '$lib/shared';
 	import type { Collection } from '$lib/types/collection';
 
 	let loading = $state(false);
@@ -24,21 +25,21 @@
 </script>
 
 <svelte:head>
-	<title>New Collection — GoHeadless CMS</title>
+	<title>New Collection | GoHeadless CMS</title>
 </svelte:head>
 
-<div class="max-w-4xl animate-fade-in gap-10 py-4 mx-auto flex w-full flex-col">
-	<div class="px-2 relative">
-		<div
-			class="-left-4 w-1 h-12 shadow-lg absolute top-1/2 -translate-y-1/2 rounded-full bg-[--brand] shadow-[--brand]/40"
-		></div>
-		<h1 class="text-4xl font-black tracking-tighter" style="color: var(--text-primary)">
-			New Collection
-		</h1>
-		<p class="text-sm font-bold mt-2 tracking-tight opacity-50" style="color: var(--text-muted)">
-			Architect your data structure with dynamic fields and access policies.
-		</p>
+<div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+	<div>
+		<Button href="/collections" variant="ghost" size="sm">
+			<Icon name="chevron-left" size={15} />
+			Back to Collections
+		</Button>
 	</div>
+
+	<PageHeader
+		title="New Collection"
+		description="Define your content structure with dynamic fields and access policies."
+	/>
 
 	<CollectionForm {loading} onsubmit={handleSubmit} />
 </div>

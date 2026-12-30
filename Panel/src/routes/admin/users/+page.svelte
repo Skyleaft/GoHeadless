@@ -1,29 +1,42 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { adminApi } from '$lib/api/admin';
+	import { Avatar } from 'melt/builders';
+	import { createTable, createSnippetRender, Render } from '@humanspeak/svelte-headless-table';
+	import { adminApi, type Role } from '$lib/api/admin';
 	import { toast } from '$lib/stores/toast';
-	import Button from '$lib/shared/Button.svelte';
-	import Input from '$lib/shared/Input.svelte';
-	import Modal from '$lib/shared/Modal.svelte';
 	import type { User } from '$lib/stores/auth';
-	import type { Role } from '$lib/api/admin';
+	import {
+		Badge,
+		Button,
+		ConfirmDialog,
+		EmptyState,
+		Icon,
+		Input,
+		Modal,
+		PageHeader,
+		Select,
+		Spinner
+	} from '$lib/shared';
 
 	let users = $state<User[]>([]);
 	let roles = $state<Role[]>([]);
 	let loading = $state(true);
-	
+	let search = $state('');
+
 	let showCreateModal = $state(false);
 	let newUsername = $state('');
 	let newPassword = $state('');
 	let newRoleId = $state('');
 	let creating = $state(false);
 
+	let deleteTarget = $state<User | null>(null);
+	let deleting = $state(false);
+
+	const avatar = new Avatar();
+
 	onMount(async () => {
 		try {
-			const [u, r] = await Promise.all([
-				adminApi.getUsers(),
-				adminApi.getRoles()
-			]);
+			const [u, r] = await Promise.all([adminApi.getUsers(), adminApi.getRoles()]);
 			users = u;
 			roles = r;
 		} catch (err: any) {
@@ -33,19 +46,85 @@
 		}
 	});
 
-	async function handleCreateUser() {
-		if (!newUsername || !newPassword || !newRoleId) {
+	function getRoleName(roleId: string): string {
+		return roles.find((r) => r.id === roleId)?.name ?? 'Unknown';
+	}
+
+	function getInitials(name: string): string {
+		return name
+			.split(/[_\s-]/)
+			.filter(Boolean)
+			.map((n) => n[0].toUpperCase())
+			.join('')
+			.slice(0, 2);
+	}
+
+	let roleOptions = $derived(roles.map((r) => ({ value: r.id, label: r.name })));
+
+	let filteredUsers = $derived.by(() => {
+		const q = search.trim().toLowerCase();
+		if (!q) return users;
+		return users.filter(
+			(u) =>
+				u.username.toLowerCase().includes(q) || getRoleName(u.role_id).toLowerCase().includes(q)
+		);
+	});
+
+	const table = createTable<User>(() => filteredUsers);
+
+	let columns = $derived([
+		table.display({
+			id: 'user',
+			header: 'User',
+			cell: ({ row }) => createSnippetRender(userCell, row.isData() ? row.original : null)
+		}),
+		table.column({
+			id: 'role',
+			header: 'Role',
+			accessor: (u) => getRoleName(u.role_id),
+			cell: ({ value }) => createSnippetRender(roleCell, value)
+		}),
+		table.column({
+			id: 'status',
+			header: 'Status',
+			accessor: (u) => u.active_status,
+			cell: ({ value }) => createSnippetRender(statusCell, Boolean(value))
+		}),
+		table.display({
+			id: 'actions',
+			header: 'Actions',
+			cell: ({ row }) => createSnippetRender(actionsCell, row.isData() ? row.original : null)
+		})
+	]);
+
+	let vm = $derived(
+		table.createViewModel(columns, {
+			rowDataId: (u) => u.id,
+			reuseKey: 'admin-users'
+		})
+	);
+
+	function openCreateModal() {
+		newUsername = '';
+		newPassword = '';
+		newRoleId = roles[0]?.id ?? '';
+		showCreateModal = true;
+	}
+
+	async function handleCreateUser(e: SubmitEvent) {
+		e.preventDefault();
+		if (!newUsername.trim() || !newPassword || !newRoleId) {
 			toast.error('All fields are required');
 			return;
 		}
 		creating = true;
 		try {
-			const newUser = await adminApi.createUser({
-				username: newUsername,
+			const created = await adminApi.createUser({
+				username: newUsername.trim(),
 				password: newPassword,
 				role_id: newRoleId
 			});
-			users = [...users, newUser];
+			users = [...users, created];
 			toast.success('User created successfully');
 			showCreateModal = false;
 			newUsername = '';
@@ -57,150 +136,233 @@
 		}
 	}
 
-	async function handleDeleteUser(id: string) {
-		if (!confirm('Are you sure you want to delete this user?')) return;
+	async function handleConfirmDelete() {
+		if (!deleteTarget) return;
+		deleting = true;
 		try {
-			await adminApi.deleteUser(id);
-			users = users.filter(u => u.id !== id);
-			toast.success('User deleted');
+			await adminApi.deleteUser(deleteTarget.id);
+			users = users.filter((u) => u.id !== deleteTarget!.id);
+			toast.success(`Deleted user "${deleteTarget.username}"`);
+			deleteTarget = null;
 		} catch (err: any) {
 			toast.error(err.message || 'Failed to delete user');
+		} finally {
+			deleting = false;
 		}
 	}
 </script>
 
-<div class="max-w-6xl mx-auto w-full animate-fade-in flex flex-col gap-10 py-6 px-2">
-	<div class="flex items-center justify-between relative">
-		<div class="relative pl-6">
-			<div class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-12 rounded-full bg-[var(--brand)] shadow-lg shadow-[var(--brand)]/40"></div>
-			<h1 class="text-4xl font-black tracking-tighter" style="color: var(--text-primary)">
-				User Registry
-			</h1>
-			<p class="text-sm font-bold mt-1 opacity-50 tracking-tight" style="color: var(--text-muted)">
-				Manage system access for administrators and architects.
-			</p>
+<svelte:head>
+	<title>Users | GoHeadless CMS</title>
+</svelte:head>
+
+{#snippet userCell(user: User | null)}
+	{#if user}
+		<div class="gap-3 flex items-center">
+			<span
+				{...avatar.fallback}
+				class="h-8 w-8 rounded-lg text-xs font-semibold flex shrink-0 items-center justify-center bg-[var(--brand-light)] text-[var(--brand)]"
+			>
+				{getInitials(user.username)}
+			</span>
+			<div class="min-w-0 gap-2 flex items-center">
+				<span class="font-medium truncate text-[var(--text-primary)]">{user.username}</span>
+				{#if user.is_initial_admin}
+					<Badge variant="warning">Superadmin</Badge>
+				{/if}
+			</div>
 		</div>
-		<Button variant="primary" size="lg" onclick={() => (showCreateModal = true)} class="shadow-[var(--brand)]/20">
-			Provision User
-		</Button>
-	</div>
+	{/if}
+{/snippet}
+
+{#snippet roleCell(roleName: string)}
+	<Badge variant="default">{roleName}</Badge>
+{/snippet}
+
+{#snippet statusCell(active: boolean)}
+	{#if active}
+		<Badge variant="success">
+			<span class="h-1.5 w-1.5 rounded-full bg-[var(--success)]"></span>
+			Active
+		</Badge>
+	{:else}
+		<Badge variant="default">
+			<span class="h-1.5 w-1.5 rounded-full bg-[var(--text-muted)]"></span>
+			Inactive
+		</Badge>
+	{/if}
+{/snippet}
+
+{#snippet actionsCell(user: User | null)}
+	{#if user}
+		<div class="flex items-center justify-end">
+			<button
+				type="button"
+				onclick={() => (deleteTarget = user)}
+				disabled={user.is_initial_admin}
+				class="h-8 w-8 rounded-lg flex cursor-pointer items-center justify-center text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-bg)] hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--text-muted)]"
+				title={user.is_initial_admin ? 'Cannot delete initial admin' : 'Delete user'}
+				aria-label="Delete {user.username}"
+			>
+				<Icon name="trash" size={15} />
+			</button>
+		</div>
+	{/if}
+{/snippet}
+
+<div class="gap-6 flex flex-col">
+	<PageHeader title="Users" description="Manage admin panel accounts and role assignments.">
+		{#snippet actions()}
+			<Button variant="primary" onclick={openCreateModal}>
+				<Icon name="plus" size={16} />
+				Add User
+			</Button>
+		{/snippet}
+	</PageHeader>
+
+	<!-- Search Toolbar -->
+	{#if !loading && users.length > 0}
+		<div class="gap-3 flex items-center">
+			<div class="max-w-xs relative w-full">
+				<Icon
+					name="search"
+					size={15}
+					class="left-3 pointer-events-none absolute top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+				/>
+				<Input bind:value={search} placeholder="Search users or roles…" inputClass="pl-9" />
+			</div>
+		</div>
+	{/if}
 
 	{#if loading}
-		<div class="flex flex-col items-center justify-center py-24 gap-4 opacity-40">
-			<div class="h-12 w-12 rounded-full border-4 border-[var(--brand)] border-t-transparent animate-spin"></div>
-			<p class="text-xs font-black uppercase tracking-widest">Syncing Identity Hub...</p>
+		<div class="card gap-3 py-16 flex flex-col items-center justify-center">
+			<Spinner size="lg" />
+			<p class="text-sm text-[var(--text-muted)]">Loading users…</p>
 		</div>
+	{:else if filteredUsers.length === 0}
+		<EmptyState
+			icon="users"
+			title={search ? 'No matching users' : 'No users yet'}
+			description={search
+				? `No users match "${search}".`
+				: 'Create your first user account to grant access to the admin panel.'}
+		>
+			{#if search}
+				<Button variant="outline" size="sm" onclick={() => (search = '')}>Clear search</Button>
+			{:else}
+				<Button variant="primary" size="sm" onclick={openCreateModal}>
+					<Icon name="plus" size={14} />
+					Add User
+				</Button>
+			{/if}
+		</EmptyState>
 	{:else}
-		<div class="registry-card overflow-hidden">
-			<table class="w-full text-left text-sm border-collapse">
-				<thead>
-					<tr class="bg-[var(--surface-alt)]/30 border-b border-[var(--border)]">
-						<th class="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] opacity-40" style="color: var(--text-muted)">Identity Node</th>
-						<th class="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] opacity-40" style="color: var(--text-muted)">Assigned Rights</th>
-						<th class="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] opacity-40" style="color: var(--text-muted)">System Integrity</th>
-						<th class="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] opacity-40 text-right" style="color: var(--text-muted)">Operations</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-[var(--border)]">
-					{#each users as user}
-						<tr class="hover:bg-[var(--surface-alt)]/20 transition-colors group">
-							<td class="px-8 py-6">
-								<div class="flex items-center gap-4">
-									<div class="h-12 w-12 rounded-2xl font-black text-white shadow-xl flex items-center justify-center transition-transform group-hover:scale-105"
-										style="background: linear-gradient(135deg, var(--brand), #7c3aed)">
-										{user.username[0].toUpperCase()}
-									</div>
-									<div class="flex flex-col gap-0.5">
-										<span class="text-base font-black tracking-tight" style="color: var(--text-primary)">{user.username}</span>
-										{#if user.is_initial_admin}
-											<span class="text-[9px] font-black uppercase tracking-[0.2em] text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full w-fit">Superadmin</span>
-										{/if}
-									</div>
-								</div>
-							</td>
-							<td class="px-8 py-6">
-								<div class="flex flex-col gap-0.5">
-									<span class="text-xs font-black tracking-tight" style="color: var(--text-secondary)">
-										{roles.find(r => r.id === user.role_id)?.name || 'Unknown Protocol'}
-									</span>
-									<span class="text-[9px] font-bold opacity-30 uppercase tracking-widest leading-none">Security Scope</span>
-								</div>
-							</td>
-							<td class="px-8 py-6">
-								{#if user.active_status}
-									<span class="inline-flex items-center gap-2 px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shadow-sm shadow-emerald-500/5">
-										<span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Authorized
-									</span>
-								{:else}
-									<span class="inline-flex items-center gap-2 px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-widest bg-slate-500/10 text-slate-500 border border-slate-500/20 shadow-sm">
-										<span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span> Restricted
-									</span>
-								{/if}
-							</td>
-							<td class="px-8 py-6 text-right">
-								<button 
-									onclick={() => handleDeleteUser(user.id)}
-									disabled={user.is_initial_admin}
-									class="h-10 w-10 rounded-xl bg-[var(--surface-alt)] flex items-center justify-center transition-all hover:bg-red-500 hover:text-white hover:shadow-lg hover:shadow-red-500/30 disabled:opacity-20 disabled:cursor-not-allowed group/btn"
-									title={user.is_initial_admin ? "Cannot delete initial admin" : "Purge User Identity"}
-								>
-									<span class="text-sm group-hover/btn:scale-110 transition-transform">🗑</span>
-								</button>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+		<div class="card overflow-hidden">
+			<div class="overflow-x-auto">
+				<table {...vm.current.tableAttrs} class="text-sm w-full border-collapse">
+					<thead {...vm.current.tableHeadAttrs}>
+						{#each vm.current.headerRows as headerRow (headerRow.id)}
+							<tr class="border-b border-[var(--border)] bg-[var(--surface-alt)]">
+								{#each headerRow.cells as cell (cell.id)}
+									<th
+										class="px-5 py-3 font-semibold tracking-wider text-[11px] whitespace-nowrap text-[var(--text-muted)] uppercase {cell.id ===
+										'actions'
+											? 'text-right'
+											: 'text-left'}"
+									>
+										<Render of={cell.render()} />
+									</th>
+								{/each}
+							</tr>
+						{/each}
+					</thead>
+					<tbody {...vm.current.tableBodyAttrs}>
+						{#each vm.current.pageRows as row (row.id)}
+							<tr
+								class="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-alt)]"
+							>
+								{#each row.cells as cell (cell.id)}
+									<td
+										class="px-5 py-3.5 text-[var(--text-primary)] {cell.id === 'actions'
+											? 'text-right'
+											: ''}"
+									>
+										<Render of={cell.render()} />
+									</td>
+								{/each}
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+
+			<div
+				class="px-5 py-2.5 text-xs border-t border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text-muted)]"
+			>
+				{filteredUsers.length} of {users.length} user{users.length !== 1 ? 's' : ''}
+			</div>
 		</div>
 	{/if}
 </div>
 
-<Modal bind:open={showCreateModal} title="Provision New Identity Node">
-	<form onsubmit={(e) => { e.preventDefault(); handleCreateUser(); }} class="flex flex-col gap-8 p-2">
-		<div class="space-y-6">
-			<Input id="newUsername" label="Identity Identifier" bind:value={newUsername} placeholder="e.g. architect_prime" required class="font-bold" />
-			<Input id="newPassword" label="Secure Access Key" type="password" bind:value={newPassword} placeholder="••••••••" required class="font-bold" />
-			
-			<div class="flex flex-col gap-2">
-				<label for="newRoleId" class="px-1 text-[10px] font-black uppercase tracking-[0.15em] opacity-40" style="color: var(--text-primary)">Security Clearance <span class="text-[var(--brand)] ml-1">●</span></label>
-				<div class="relative">
-					<select 
-						id="newRoleId"
-						bind:value={newRoleId}
-						class="h-12 w-full rounded-2xl px-4 text-sm font-bold bg-[var(--surface-alt)] border-2 border-transparent transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-[var(--brand)]/10 focus:border-[var(--brand)]/20 appearance-none"
-						style="color: var(--text-primary)"
-					>
-						<option value="">Select operational scope...</option>
-						{#each roles as role}
-							<option value={role.id}>{role.name}</option>
-						{/each}
-					</select>
-					<div class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40 font-black text-xs">▼</div>
-				</div>
-			</div>
-		</div>
-
-		<div class="flex justify-end gap-6 pt-4 border-t border-[var(--border)]">
-			<button 
-				type="button"
-				onclick={() => (showCreateModal = false)}
-				class="text-[10px] font-black uppercase tracking-widest opacity-40 hover:opacity-100 transition-opacity"
-			>Discard Session</button>
-			<Button type="submit" loading={creating} class="w-48 shadow-[var(--brand)]/20">Finalize Identity</Button>
-		</div>
+<Modal bind:open={showCreateModal} title="Add User" size="sm">
+	<form id="create-user-form" onsubmit={handleCreateUser} class="gap-4 flex flex-col">
+		<Input
+			id="newUsername"
+			label="Username"
+			placeholder="e.g. jane_doe"
+			autocomplete="off"
+			required
+			bind:value={newUsername}
+			disabled={creating}
+		/>
+		<Input
+			id="newPassword"
+			label="Password"
+			type="password"
+			placeholder="••••••••"
+			autocomplete="new-password"
+			required
+			bind:value={newPassword}
+			disabled={creating}
+		/>
+		<Select
+			id="newRoleId"
+			label="Role"
+			placeholder="Select a role…"
+			options={roleOptions}
+			required
+			disabled={creating}
+			bind:value={newRoleId}
+		/>
 	</form>
+	{#snippet footer()}
+		<Button variant="ghost" size="sm" onclick={() => (showCreateModal = false)} disabled={creating}>
+			Cancel
+		</Button>
+		<Button
+			type="submit"
+			variant="primary"
+			size="sm"
+			loading={creating}
+			onclick={(e) => {
+				e.preventDefault();
+				const form = document.getElementById('create-user-form') as HTMLFormElement | null;
+				form?.requestSubmit();
+			}}
+		>
+			Create User
+		</Button>
+	{/snippet}
 </Modal>
 
-<style>
-	.registry-card {
-		background: rgba(var(--surface-rgb), 0.7);
-		backdrop-filter: blur(40px);
-		border-radius: 2.5rem;
-		box-shadow: var(--shadow-xl);
-		border: 1px solid var(--border);
-	}
-	
-	:global(.dark) .registry-card {
-		background: rgba(var(--surface-rgb), 0.4);
-	}
-</style>
+<ConfirmDialog
+	open={!!deleteTarget}
+	title="Delete user"
+	message="Are you sure you want to delete &quot;{deleteTarget?.username ??
+		''}&quot;? This action cannot be undone."
+	confirmLabel="Delete"
+	loading={deleting}
+	onconfirm={handleConfirmDelete}
+	oncancel={() => (deleteTarget = null)}
+/>
