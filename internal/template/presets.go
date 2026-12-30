@@ -126,6 +126,7 @@ func buildPresets() map[string]templatePackage {
 				Email:        "editor@example.com",
 				Password:     "ChangeMe123!",
 				RoleName:     "Editor",
+				RoleNames:    []string{"Editor", "Author"},
 				ActiveStatus: true,
 			},
 		},

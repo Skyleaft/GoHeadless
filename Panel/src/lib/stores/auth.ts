@@ -5,7 +5,9 @@ export interface User {
     id: string;
     username: string;
     email?: string;
+    avatar_url?: string;
     role_id: string;
+    role_ids?: string[];
     active_status: boolean;
     is_initial_admin: boolean;
 }

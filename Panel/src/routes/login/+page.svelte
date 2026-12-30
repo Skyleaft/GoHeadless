@@ -89,7 +89,16 @@
 						disabled={loading}
 					/>
 
-					<Button type="submit" variant="primary" size="lg" class="mt-2 w-full" {loading}>
+					<div class="-mt-1 flex justify-end">
+						<a
+							href="/forgot-password"
+							class="text-xs font-medium text-[var(--brand)] transition-colors hover:text-[var(--brand-hover)] hover:underline"
+						>
+							Forgot password?
+						</a>
+					</div>
+
+					<Button type="submit" variant="primary" size="lg" class="mt-1 w-full" {loading}>
 						{#if !loading}
 							Sign In
 							<Icon name="arrow-right" size={16} />

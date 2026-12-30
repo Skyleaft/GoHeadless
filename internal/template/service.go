@@ -125,10 +125,22 @@ func (s *service) buildExportPackage(ctx context.Context, opts ExportOptions) (t
 			if u.IsInitialAdmin {
 				continue // Never export initial superadmin account
 			}
+			var roleNames []string
+			for _, rid := range u.EffectiveRoleIDs() {
+				if rn := roleNameByID[rid]; rn != "" {
+					roleNames = append(roleNames, rn)
+				}
+			}
+			primaryRole := ""
+			if len(roleNames) > 0 {
+				primaryRole = roleNames[0]
+			}
 			users = append(users, UserTemplate{
 				Username:     u.Username,
 				Email:        u.Email,
-				RoleName:     roleNameByID[u.RoleID],
+				AvatarURL:    u.AvatarURL,
+				RoleName:     primaryRole,
+				RoleNames:    roleNames,
 				ActiveStatus: u.ActiveStatus,
 			})
 		}
@@ -373,16 +385,37 @@ func (s *service) applyPackage(ctx context.Context, pkg templatePackage, opts Im
 				continue
 			}
 
-			roleID := ""
-			if strings.TrimSpace(ut.RoleName) != "" {
-				role, err := s.authRepo.GetRoleByName(ctx, strings.TrimSpace(ut.RoleName))
-				if err != nil || role == nil {
-					res.Errors = append(res.Errors, fmt.Sprintf("user %s: role %q not found", username, ut.RoleName))
-					continue
+			// Collect deduplicated role names (supports both role_names[] and legacy role_name)
+			seenRoles := make(map[string]bool)
+			var roleNames []string
+			for _, rn := range ut.RoleNames {
+				t := strings.TrimSpace(rn)
+				if t != "" && !seenRoles[t] {
+					seenRoles[t] = true
+					roleNames = append(roleNames, t)
 				}
-				roleID = role.ID.Hex()
-			} else {
-				res.Errors = append(res.Errors, fmt.Sprintf("user %s: role_name is required", username))
+			}
+			if t := strings.TrimSpace(ut.RoleName); t != "" && !seenRoles[t] {
+				seenRoles[t] = true
+				roleNames = append(roleNames, t)
+			}
+			if len(roleNames) == 0 {
+				res.Errors = append(res.Errors, fmt.Sprintf("user %s: at least one role_name or role_names entry is required", username))
+				continue
+			}
+
+			var roleIDs []string
+			missingRole := false
+			for _, rn := range roleNames {
+				role, err := s.authRepo.GetRoleByName(ctx, rn)
+				if err != nil || role == nil {
+					res.Errors = append(res.Errors, fmt.Sprintf("user %s: role %q not found", username, rn))
+					missingRole = true
+					break
+				}
+				roleIDs = append(roleIDs, role.ID.Hex())
+			}
+			if missingRole || len(roleIDs) == 0 {
 				continue
 			}
 
@@ -399,8 +432,10 @@ func (s *service) applyPackage(ctx context.Context, pkg templatePackage, opts Im
 			newUser := &domain.User{
 				Username:       username,
 				Email:          strings.TrimSpace(ut.Email),
+				AvatarURL:      strings.TrimSpace(ut.AvatarURL),
 				PasswordHash:   string(hash),
-				RoleID:         roleID,
+				RoleID:         roleIDs[0],
+				RoleIDs:        roleIDs,
 				IsInitialAdmin: false, // Never grant initial superadmin via template
 				ActiveStatus:   ut.ActiveStatus,
 			}

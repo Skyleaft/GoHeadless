@@ -40,7 +40,13 @@ func GenerateAIContext(pkg templatePackage) string {
 	}
 	fmt.Fprintf(&b, "- **Collections**: %d\n", len(pkg.Collections))
 	b.WriteString("- **Base API URL**: `/api/v1` (e.g. `http://localhost:3000/api/v1`)\n")
-	b.WriteString("- **Auth**: Public collections allow anonymous `GET`. Protected endpoints require `Authorization: Bearer <token>`.\n\n")
+	b.WriteString("- **Auth**: Public collections allow anonymous `GET`. Protected endpoints require `Authorization: Bearer <token>`.\n")
+	b.WriteString("- **Auth Endpoints**:\n")
+	b.WriteString("  - `POST /api/v1/auth/login` — `{ username, password }` → `{ token, user }`\n")
+	b.WriteString("  - `POST /api/v1/auth/forgot-password` — `{ identifier }` (username or email)\n")
+	b.WriteString("  - `POST /api/v1/auth/reset-password` — `{ token, new_password }`\n")
+	b.WriteString("  - `PUT  /api/v1/admin/users/{id}` — edit username, email, `avatar_url`, `active_status`, `role_ids[]`, optional `password`\n")
+	b.WriteString("  - `POST /api/v1/admin/users/{id}/reset-link` — generate 24h one-time reset link\n\n")
 
 	b.WriteString("## Query Parameters (List Endpoints)\n\n")
 	b.WriteString("- `page` (int, default `1`) & `limit` (int, default `20`)\n")
@@ -109,10 +115,18 @@ func GenerateAIContext(pkg templatePackage) string {
 
 	if len(pkg.Users) > 0 {
 		b.WriteString("## Sample Users\n\n")
-		b.WriteString("| Username | Email | Role | Active |\n")
-		b.WriteString("| --- | --- | --- | --- |\n")
+		b.WriteString("| Username | Email | Avatar | Roles | Active |\n")
+		b.WriteString("| --- | --- | --- | --- | --- |\n")
 		for _, u := range pkg.Users {
-			fmt.Fprintf(&b, "| `%s` | %s | `%s` | %v |\n", u.Username, u.Email, u.RoleName, u.ActiveStatus)
+			rolesList := u.RoleNames
+			if len(rolesList) == 0 && u.RoleName != "" {
+				rolesList = []string{u.RoleName}
+			}
+			avatar := u.AvatarURL
+			if avatar == "" {
+				avatar = "—"
+			}
+			fmt.Fprintf(&b, "| `%s` | %s | %s | %s | %v |\n", u.Username, u.Email, avatar, strings.Join(rolesList, ", "), u.ActiveStatus)
 		}
 		b.WriteString("\n")
 	}

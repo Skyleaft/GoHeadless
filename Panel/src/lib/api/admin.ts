@@ -11,11 +11,29 @@ export interface Role {
     }>;
 }
 
+export interface ResetLinkResponse {
+    token: string;
+    reset_path: string;
+    expires_at: string;
+}
+
+export interface UpdateUserPayload {
+    username?: string;
+    email?: string;
+    avatar_url?: string;
+    password?: string;
+    role_id?: string;
+    role_ids?: string[];
+    active_status?: boolean;
+}
+
 export const adminApi = {
     // Users
     getUsers: () => get<User[]>('/admin/users'),
     createUser: (data: any) => post<User>('/admin/users', data),
+    updateUser: (id: string, data: UpdateUserPayload) => put<User>(`/admin/users/${id}`, data),
     deleteUser: (id: string) => del(`/admin/users/${id}`),
+    createResetLink: (id: string) => post<ResetLinkResponse>(`/admin/users/${id}/reset-link`, {}),
 
     // Roles
     getRoles: () => get<Role[]>('/admin/roles'),

@@ -13,7 +13,9 @@ export class AppController {
 
 	isAuthPage = $derived(
 		page.url.pathname === '/login' ||
-		page.url.pathname === '/setup'
+		page.url.pathname === '/setup' ||
+		page.url.pathname === '/forgot-password' ||
+		page.url.pathname === '/reset-password'
 	);
 
 	currentPath = $derived(page.url.pathname);
