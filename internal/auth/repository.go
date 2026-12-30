@@ -13,8 +13,11 @@ import (
 
 type Repository interface {
 	CreateUser(ctx context.Context, user *domain.User) error
+	UpdateUser(ctx context.Context, user *domain.User) error
 	GetUserByID(ctx context.Context, id primitive.ObjectID) (*domain.User, error)
 	GetUserByUsername(ctx context.Context, username string) (*domain.User, error)
+	GetUserByEmail(ctx context.Context, email string) (*domain.User, error)
+	GetUserByResetTokenHash(ctx context.Context, tokenHash string) (*domain.User, error)
 	CountUsers(ctx context.Context) (int64, error)
 	
 	CreateRole(ctx context.Context, role *domain.Role) error
@@ -46,6 +49,38 @@ func (r *repository) CreateUser(ctx context.Context, user *domain.User) error {
 	}
 	user.ID = res.InsertedID.(primitive.ObjectID)
 	return nil
+}
+
+func (r *repository) UpdateUser(ctx context.Context, user *domain.User) error {
+	col := r.db.Collection("users")
+	_, err := col.ReplaceOne(ctx, bson.M{"_id": user.ID}, user)
+	return err
+}
+
+func (r *repository) GetUserByEmail(ctx context.Context, email string) (*domain.User, error) {
+	col := r.db.Collection("users")
+	var user domain.User
+	err := col.FindOne(ctx, bson.M{"email": email}).Decode(&user)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &user, nil
+}
+
+func (r *repository) GetUserByResetTokenHash(ctx context.Context, tokenHash string) (*domain.User, error) {
+	col := r.db.Collection("users")
+	var user domain.User
+	err := col.FindOne(ctx, bson.M{"reset_token_hash": tokenHash}).Decode(&user)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &user, nil
 }
 
 func (r *repository) GetUserByID(ctx context.Context, id primitive.ObjectID) (*domain.User, error) {

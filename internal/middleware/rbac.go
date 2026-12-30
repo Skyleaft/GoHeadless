@@ -52,6 +52,7 @@ func (m *RBACMiddleware) Authenticate(c fiber.Ctx) error {
 	// 3. Store claims in context
 	c.Locals("user_id", claims.UserID)
 	c.Locals("role_id", claims.RoleID)
+	c.Locals("role_ids", claims.RoleIDs)
 	c.Locals("is_superuser", claims.IsSuperuser)
 
 	return c.Next()
@@ -84,6 +85,7 @@ func (m *RBACMiddleware) tryAuthenticate(c fiber.Ctx) {
 	}
 	c.Locals("user_id", claims.UserID)
 	c.Locals("role_id", claims.RoleID)
+	c.Locals("role_ids", claims.RoleIDs)
 	c.Locals("is_superuser", claims.IsSuperuser)
 }
 
@@ -148,6 +150,17 @@ func (m *RBACMiddleware) authorizeCollection(c fiber.Ctx, allowContentWithoutMet
 	}
 
 	roleID, _ := c.Locals("role_id").(string)
+	roleIDs, _ := c.Locals("role_ids").([]string)
+	userRoles := make(map[string]bool, len(roleIDs)+1)
+	for _, id := range roleIDs {
+		if id != "" {
+			userRoles[id] = true
+		}
+	}
+	if roleID != "" {
+		userRoles[roleID] = true
+	}
+
 	var allowedRoles []string
 	switch method {
 	case fiber.MethodPost:
@@ -161,7 +174,7 @@ func (m *RBACMiddleware) authorizeCollection(c fiber.Ctx, allowContentWithoutMet
 	}
 
 	for _, r := range allowedRoles {
-		if r == roleID {
+		if userRoles[r] {
 			return c.Next()
 		}
 	}

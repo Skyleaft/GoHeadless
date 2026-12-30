@@ -193,17 +193,20 @@ Rules:
   {
     "username": "editor_demo",
     "email": "editor@example.com",
+    "avatar_url": "/uploads/editor-avatar.webp",
     "password": "ChangeMe123!",
-    "role_name": "Editor",
+    "role_names": ["Editor", "Author"],
     "active_status": true
   }
 ]
 ```
 
 Notes:
-- `role_name` MUST match a role in `roles.json` (or an existing role in the database).
+- Supports multiple roles via `role_names` (and legacy single `role_name`). Every role name MUST match a role in `roles.json` (or an existing role in the database).
+- `avatar_url` is optional (relative `/uploads/...` path or empty string).
 - Passwords are hashed with bcrypt on import (never export `password_hash`).
 - Imported users can NEVER receive `is_initial_admin: true`.
+- Users can also use `/forgot-password` and `/reset-password?token=...` via `POST /api/v1/auth/forgot-password` and `POST /api/v1/auth/reset-password`.
 
 ---
 

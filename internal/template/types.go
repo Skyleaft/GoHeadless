@@ -34,11 +34,13 @@ type RoleTemplate struct {
 // UserTemplate is the portable representation of a user in users.json.
 // Password hashes are never exported; optional Password is hashed on import.
 type UserTemplate struct {
-	Username     string `json:"username"`
-	Email        string `json:"email,omitempty"`
-	Password     string `json:"password,omitempty"`
-	RoleName     string `json:"role_name"`
-	ActiveStatus bool   `json:"active_status"`
+	Username     string   `json:"username"`
+	Email        string   `json:"email,omitempty"`
+	AvatarURL    string   `json:"avatar_url,omitempty"`
+	Password     string   `json:"password,omitempty"`
+	RoleName     string   `json:"role_name,omitempty"`
+	RoleNames    []string `json:"role_names,omitempty"`
+	ActiveStatus bool     `json:"active_status"`
 }
 
 type ExportOptions struct {

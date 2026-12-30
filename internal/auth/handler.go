@@ -18,12 +18,16 @@ func NewHandler(svc Service) *Handler {
 func (h *Handler) PublicRoutes(router fiber.Router) {
 	auth := router.Group("/auth")
 	auth.Post("/login", h.Login)
+	auth.Post("/forgot-password", h.ForgotPassword)
+	auth.Post("/reset-password", h.ResetPassword)
 }
 
 func (h *Handler) AdminRoutes(router fiber.Router) {
 	router.Get("/users", h.GetUsers)
 	router.Post("/users", h.CreateUser)
+	router.Put("/users/:id", h.UpdateUser)
 	router.Delete("/users/:id", h.DeleteUser)
+	router.Post("/users/:id/reset-link", h.CreateResetLink)
 
 	router.Get("/roles", h.GetRoles)
 	router.Post("/roles", h.CreateRole)
@@ -76,6 +80,65 @@ func (h *Handler) CreateUser(c fiber.Ctx) error {
 		return apierr.BadRequest(err.Error())
 	}
 	return c.Status(fiber.StatusCreated).JSON(user)
+}
+
+func (h *Handler) UpdateUser(c fiber.Ctx) error {
+	var req UpdateUserRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return apierr.BadRequest("invalid request body")
+	}
+
+	user, err := h.svc.UpdateUser(c.Context(), c.Params("id"), req)
+	if err != nil {
+		return apierr.BadRequest(err.Error())
+	}
+	return c.JSON(user)
+}
+
+func (h *Handler) CreateResetLink(c fiber.Ctx) error {
+	resp, err := h.svc.CreateResetLink(c.Context(), c.Params("id"))
+	if err != nil {
+		return apierr.BadRequest(err.Error())
+	}
+	return c.JSON(resp)
+}
+
+func (h *Handler) ForgotPassword(c fiber.Ctx) error {
+	var body struct {
+		Identifier string `json:"identifier"`
+		Username   string `json:"username"`
+		Email      string `json:"email"`
+	}
+	if err := c.Bind().JSON(&body); err != nil {
+		return apierr.BadRequest("invalid request body")
+	}
+	id := body.Identifier
+	if id == "" {
+		id = body.Username
+	}
+	if id == "" {
+		id = body.Email
+	}
+	if err := h.svc.ForgotPassword(c.Context(), id); err != nil {
+		return apierr.BadRequest(err.Error())
+	}
+	return c.JSON(fiber.Map{
+		"message": "If an account matches that username or email, a password reset link has been generated.",
+	})
+}
+
+func (h *Handler) ResetPassword(c fiber.Ctx) error {
+	var body struct {
+		Token       string `json:"token"`
+		NewPassword string `json:"new_password"`
+	}
+	if err := c.Bind().JSON(&body); err != nil {
+		return apierr.BadRequest("invalid request body")
+	}
+	if err := h.svc.ResetPassword(c.Context(), body.Token, body.NewPassword); err != nil {
+		return apierr.BadRequest(err.Error())
+	}
+	return c.JSON(fiber.Map{"message": "Password has been reset successfully."})
 }
 
 func (h *Handler) DeleteUser(c fiber.Ctx) error {
