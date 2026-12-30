@@ -1,11 +1,14 @@
 <script lang="ts">
+	import { Avatar, Popover } from 'melt/builders';
+	import { fade, fly } from 'svelte/transition';
 	import { page } from '$app/state';
 	import { theme, toggleTheme } from '$lib/stores/theme';
 	import { auth } from '$lib/stores/auth';
 	import { goto } from '$app/navigation';
+	import Icon from './Icon.svelte';
+	import { MOTION } from './motion';
 
-	// Build breadcrumbs from current path
-	let breadcrumbs = $derived(() => {
+	let breadcrumbs = $derived.by(() => {
 		const parts = page.url.pathname.split('/').filter(Boolean);
 		const crumbs: { label: string; href: string }[] = [{ label: 'Home', href: '/' }];
 		let path = '';
@@ -19,16 +22,24 @@
 		return crumbs;
 	});
 
-	let showUserMenu = $state(false);
+	const userPopover = new Popover({
+		forceVisible: true,
+		closeOnEscape: true,
+		closeOnOutsideClick: true
+	});
+
+	const avatar = new Avatar();
 
 	function handleLogout() {
+		userPopover.open = false;
 		auth.logout();
 		goto('/login');
 	}
 
 	function getInitials(name: string) {
 		return name
-			.split(/[_\s]/)
+			.split(/[_\s-]/)
+			.filter(Boolean)
 			.map((n) => n[0].toUpperCase())
 			.join('')
 			.slice(0, 2);
@@ -36,110 +47,115 @@
 </script>
 
 <header
-	class="top-0 px-8 sticky z-40 flex items-center justify-between transition-all duration-300"
-	style="
-		height: var(--topbar-height);
-		background: rgba(var(--bg-rgb), 0.7);
-		backdrop-filter: blur(24px);
-		box-shadow: var(--shadow-sm);
-	"
+	class="sticky top-0 z-30 flex shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)]/85 px-6 backdrop-blur-md"
+	style="height: var(--topbar-height);"
 >
-	<!-- Left: Breadcrumb -->
-	<div class="gap-3 text-sm flex items-center">
-		{#each breadcrumbs() as crumb, i}
+	<!-- Left: Breadcrumbs -->
+	<nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-2 text-sm">
+		{#each breadcrumbs as crumb, i}
 			{#if i > 0}
-				<span style="color: var(--text-muted)" class="opacity-40">/</span>
+				<Icon name="chevron-right" size={14} class="text-[var(--text-muted)] opacity-60" />
 			{/if}
-			{#if i === breadcrumbs().length - 1}
-				<span class="font-bold tracking-tight" style="color: var(--text-primary)"
-					>{crumb.label}</span
-				>
+			{#if i === breadcrumbs.length - 1}
+				<span class="truncate font-semibold text-[var(--text-primary)]">{crumb.label}</span>
 			{:else}
 				<a
 					href={crumb.href}
-					class="font-medium transition-all hover:text-[--brand]"
-					style="color: var(--text-muted)">{crumb.label}</a
+					class="truncate text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
 				>
+					{crumb.label}
+				</a>
 			{/if}
 		{/each}
-	</div>
+	</nav>
 
 	<!-- Right: Actions -->
-	<div class="gap-4 flex items-center">
-		<!-- API Docs -->
+	<div class="flex shrink-0 items-center gap-2">
 		<a
-			href="http://localhost:3030/docs"
+			href="/docs/"
 			target="_blank"
 			rel="noopener"
-			class="md:flex h-10 rounded-xl px-4 text-sm font-bold hidden items-center justify-center bg-[--surface-alt] transition-all hover:scale-105 active:scale-95"
-			style="color: var(--text-secondary)"
+			class="hidden h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)] md:inline-flex"
 		>
-			API Explorer
+			<Icon name="code" size={14} />
+			<span>API Docs</span>
+			<Icon name="external" size={12} class="opacity-60" />
 		</a>
 
-		<!-- Theme Toggle -->
 		<button
+			type="button"
 			onclick={toggleTheme}
-			class="h-10 w-10 rounded-xl text-lg flex items-center justify-center bg-[--surface-alt] transition-all hover:scale-105 active:scale-95"
-			style="color: var(--text-secondary)"
-			title="Switch Appearance"
+			class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
+			title="Theme: {$theme}"
+			aria-label="Toggle theme"
 		>
-			{$theme === 'dark' ? '🌙' : $theme === 'light' ? '🔆' : '🌗'}
+			{#if $theme === 'dark'}
+				<Icon name="moon" size={15} />
+			{:else if $theme === 'light'}
+				<Icon name="sun" size={15} />
+			{:else}
+				<Icon name="monitor" size={15} />
+			{/if}
 		</button>
 
-		<!-- Account Section -->
 		<div class="relative">
 			<button
-				onclick={() => (showUserMenu = !showUserMenu)}
-				class="gap-3 pl-3 pr-1 py-1 rounded-2xl hover:shadow-md flex items-center border border-[--border] bg-[--surface-alt] transition-all active:scale-95"
+				{...userPopover.trigger}
+				type="button"
+				class="flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] pl-1.5 pr-2.5 transition-colors hover:bg-[var(--surface-alt)]"
 			>
-				<div class="sm:flex hidden flex-col items-end leading-none">
-					<span class="text-xs font-bold" style="color: var(--text-primary)"
-						>{$auth.user?.username}</span
-					>
-					<span
-						class="font-bold tracking-widest text-[10px] uppercase opacity-50"
-						style="color: var(--text-muted)"
-					>
-						{$auth.user?.is_initial_admin ? 'Superadmin' : 'Staff'}
-					</span>
-				</div>
-				<div
-					class="h-8 w-8 rounded-xl text-sm font-black text-white shadow-lg flex items-center justify-center"
-					style="background: linear-gradient(135deg, var(--brand), #7c3aed)"
+				<span
+					{...avatar.fallback}
+					class="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--brand)] text-[11px] font-semibold text-white"
 				>
 					{getInitials($auth.user?.username || 'U')}
-				</div>
+				</span>
+				<span class="hidden text-xs font-medium text-[var(--text-primary)] sm:inline">
+					{$auth.user?.username}
+				</span>
+				<Icon
+					name="chevron-down"
+					size={13}
+					class="text-[var(--text-muted)] transition-transform duration-150 {userPopover.open
+						? 'rotate-180'
+						: ''}"
+				/>
 			</button>
 
-			{#if showUserMenu}
+			{#if userPopover.open}
 				<div
-					class="right-0 mt-4 w-64 rounded-2xl p-2 shadow-xl animate-scale-in absolute"
-					style="background: rgba(var(--surface-rgb), 0.9); backdrop-filter: blur(24px); border: 1px solid var(--border);"
+					{...userPopover.content}
+					in:fly={{ y: -6, duration: MOTION.fast, easing: MOTION.easeOut }}
+					out:fade={{ duration: 100 }}
+					class="z-50 mt-2 w-56 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-lg"
 				>
-					<div class="p-4 mb-1">
-						<p
-							class="font-black mb-1.5 text-[10px] tracking-[0.2em] text-[--text-muted] uppercase opacity-60"
-						>
-							Personal Profile
+					<div class="px-3 py-2">
+						<p class="truncate text-sm font-semibold text-[var(--text-primary)]">
+							{$auth.user?.username}
 						</p>
-						<p class="text-base font-black tracking-tight truncate">{$auth.user?.username}</p>
+						<p class="text-xs text-[var(--text-muted)]">
+							{$auth.user?.is_initial_admin ? 'Superadmin' : 'Staff'}
+						</p>
 					</div>
 
-					<div class="mx-2 mb-2 h-px bg-current opacity-[0.03]"></div>
+					<div class="my-1 h-px bg-[var(--border)]"></div>
 
-					<button
-						class="gap-3 p-3 rounded-xl text-sm font-bold flex w-full items-center transition-all hover:bg-[--surface-alt]"
-						style="color: var(--text-secondary)"
+					<a
+						href="/design-system"
+						onclick={() => (userPopover.open = false)}
+						class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
 					>
-						<span>⚙️</span> Settings
-					</button>
+						<Icon name="palette" size={15} />
+						<span>Design System</span>
+					</a>
 
 					<button
+						type="button"
 						onclick={handleLogout}
-						class="gap-3 p-3 rounded-xl text-sm font-bold hover:bg-red-50 hover:text-red-500 flex w-full items-center transition-all"
+						class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[var(--danger)] transition-colors hover:bg-[var(--danger-bg)]"
 					>
-						<span>🚪</span> Sign Out
+						<Icon name="logout" size={15} />
+						<span>Sign Out</span>
 					</button>
 				</div>
 			{/if}

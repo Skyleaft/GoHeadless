@@ -1,29 +1,30 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Icon, { type IconName } from './Icon.svelte';
 
 	interface Props {
 		title?: string;
 		description?: string;
-		icon?: string;
+		icon?: IconName;
 		children?: Snippet;
 	}
-	let { title = 'Nothing here yet', description = '', icon = '📭', children }: Props = $props();
+
+	let { title = 'Nothing here yet', description = '', icon = 'inbox', children }: Props = $props();
 </script>
 
-<div class="flex flex-col items-center justify-center gap-4 py-16 text-center">
+<div class="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface)] px-6 py-14 text-center">
 	<div
-		class="flex h-20 w-20 items-center justify-center rounded-2xl text-4xl"
-		style="background: var(--surface-alt)"
+		class="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text-muted)]"
 	>
-		{icon}
+		<Icon name={icon} size={22} />
 	</div>
 	<div class="flex flex-col gap-1">
-		<h3 class="text-base font-semibold" style="color: var(--text-primary)">{title}</h3>
+		<h3 class="text-sm font-semibold text-[var(--text-primary)]">{title}</h3>
 		{#if description}
-			<p class="text-sm" style="color: var(--text-muted)">{description}</p>
+			<p class="max-w-sm text-sm text-[var(--text-muted)]">{description}</p>
 		{/if}
 	</div>
 	{#if children}
-		<div>{@render children()}</div>
+		<div class="mt-2">{@render children()}</div>
 	{/if}
 </div>

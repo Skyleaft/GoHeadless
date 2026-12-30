@@ -4,8 +4,7 @@
 	import { getSetupStatus, initializeSystem, login } from '$lib/api/auth';
 	import { auth } from '$lib/stores/auth';
 	import { toast } from '$lib/stores/toast';
-	import Button from '$lib/shared/Button.svelte';
-	import Input from '$lib/shared/Input.svelte';
+	import { Button, Icon, Input, Spinner } from '$lib/shared';
 
 	let username = $state('');
 	let password = $state('');
@@ -19,20 +18,19 @@
 			if (!status.setup_required) {
 				goto('/login');
 			}
-		} catch (err) {
+		} catch {
 			toast.error('Failed to connect to backend server');
 		} finally {
 			checking = false;
 		}
 	});
 
-	async function handleSubmit(e: Event) {
+	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		if (password !== confirmPassword) {
 			toast.error('Passwords do not match');
 			return;
 		}
-
 		if (password.length < 8) {
 			toast.error('Password must be at least 8 characters');
 			return;
@@ -42,11 +40,8 @@
 		try {
 			await initializeSystem({ username, password });
 			toast.success('System initialized successfully!');
-			
-			// Auto login
 			const res = await login({ username, password });
 			auth.login(res.user, res.token);
-			
 			goto('/');
 		} catch (err: any) {
 			toast.error(err.message || 'Failed to initialize system');
@@ -57,72 +52,80 @@
 </script>
 
 <svelte:head>
-	<title>System Setup | GoHeadless CMS</title>
+	<title>Initial Setup | GoHeadless CMS</title>
 </svelte:head>
 
-<div class="fixed inset-0 flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-950">
-	<div class="w-full max-w-md">
+<div class="auth-bg flex min-h-screen items-center justify-center p-4">
+	<div class="w-full max-w-sm">
 		{#if checking}
-			<div class="flex flex-col items-center gap-4 animate-fade-in text-center">
-				<div class="h-10 w-10 rounded-full border-4 border-[var(--brand)] border-t-transparent animate-spin"></div>
-				<p class="text-sm text-[var(--text-secondary)]">Checking system status...</p>
+			<div class="flex flex-col items-center gap-3 text-center">
+				<Spinner size="lg" />
+				<p class="text-sm text-[var(--text-muted)]">Checking system status…</p>
 			</div>
 		{:else}
-			<div class="card animate-scale-in overflow-hidden shadow-2xl">
-				<div class="bg-[var(--brand)] p-8 text-center text-white">
-					<div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 text-3xl font-bold backdrop-blur-sm">
-						G
+			<div class="card overflow-hidden shadow-lg animate-scale-in">
+				<div class="px-6 pt-8 pb-6 text-center">
+					<div
+						class="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--brand)] text-sm font-bold text-white shadow-sm"
+					>
+						GH
 					</div>
-					<h1 class="text-2xl font-bold text-white mb-1">Welcome to GoHeadless</h1>
-					<p class="text-white/80 text-sm">Create your superadmin account to get started</p>
+					<h1 class="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+						Set up GoHeadless
+					</h1>
+					<p class="mt-1 text-sm text-[var(--text-muted)]">
+						Create your initial superadmin account to get started.
+					</p>
 				</div>
 
-				<form onsubmit={handleSubmit} class="card-body flex flex-col gap-5">
+				<form onsubmit={handleSubmit} class="flex flex-col gap-4 px-6 pb-8">
 					<Input
+						id="setup-username"
 						label="Superadmin Username"
-						placeholder="e.g. admin"
+						placeholder="admin"
+						autocomplete="username"
 						required
 						bind:value={username}
 						disabled={loading}
 					/>
 
 					<Input
+						id="setup-password"
 						label="Password"
 						type="password"
 						placeholder="••••••••"
+						autocomplete="new-password"
+						description="Minimum 8 characters"
 						required
 						bind:value={password}
 						disabled={loading}
-						description="Minimum 8 characters"
 					/>
 
 					<Input
+						id="setup-confirm"
 						label="Confirm Password"
 						type="password"
 						placeholder="••••••••"
+						autocomplete="new-password"
 						required
 						bind:value={confirmPassword}
 						disabled={loading}
 					/>
 
-					<div class="mt-4">
-						<Button type="submit" class="w-full" size="lg" {loading}>
+					<Button type="submit" variant="primary" size="lg" class="mt-2 w-full" {loading}>
+						{#if !loading}
 							Initialize System
-						</Button>
-					</div>
-
-					<p class="text-center text-xs text-slate-400 mt-2">
-						This account will have full administrative access to all system features.
-					</p>
+							<Icon name="arrow-right" size={16} />
+						{:else}
+							Initializing…
+						{/if}
+					</Button>
 				</form>
 			</div>
+
+			<p class="mt-6 text-center text-xs text-[var(--text-muted)]">
+				This account has full administrative access to all collections and users.
+			</p>
 		{/if}
 	</div>
 </div>
-
-<style>
-	.card {
-		background: var(--surface);
-		border-radius: var(--radius-xl);
-	}
-</style>

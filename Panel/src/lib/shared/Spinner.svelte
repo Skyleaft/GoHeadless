@@ -1,17 +1,20 @@
 <script lang="ts">
 	interface Props {
+		size?: 'sm' | 'md' | 'lg';
 		class?: string;
 	}
-	let { class: cls = '' }: Props = $props();
+
+	let { size = 'md', class: cls = '' }: Props = $props();
+
+	const sizes = {
+		sm: 'h-4 w-4 border-2',
+		md: 'h-5 w-5 border-2',
+		lg: 'h-8 w-8 border-[3px]'
+	};
 </script>
 
-<div class="flex h-5 w-5 items-center justify-center {cls}">
-	<span
-		class="block h-4 w-4 rounded-full border-2 border-[--brand] border-t-transparent"
-		style="animation: spin 0.7s linear infinite"
-	></span>
-</div>
-
-<style>
-	@keyframes spin { to { transform: rotate(360deg); } }
-</style>
+<span
+	class="inline-block animate-spin rounded-full border-[var(--brand)] border-t-transparent {sizes[size]} {cls}"
+	role="status"
+	aria-label="Loading"
+></span>
