@@ -7,6 +7,8 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-admin}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-admin123}
+    profiles:
+      - db
     volumes:
       - mongodb_data:/data/db
     ports:
@@ -35,7 +37,7 @@ services:
     ports:
       - "${APP_PORT:-3030}:${PORT:-3000}"
     volumes:
-      - uploads_data:/app/uploads
+      - ./uploads_data:/app/uploads
     depends_on:
       mongodb:
         condition: service_healthy
@@ -50,8 +52,6 @@ services:
 
 volumes:
   mongodb_data:
-    driver: local
-  uploads_data:
     driver: local
 
 networks:
