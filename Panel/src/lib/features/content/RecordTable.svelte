@@ -146,6 +146,17 @@
 		{:else}
 			<span class="text-xs text-[var(--text-muted)]">—</span>
 		{/if}
+	{:else if props.field.type === 'daterange' && props.value && typeof props.value === 'object'}
+		{@const r = props.value as { start?: string; end?: string }}
+		<span class="inline-flex items-center gap-1.5 text-xs">
+			<span>{r.start || '—'}</span>
+			<span class="text-[var(--text-muted)]">→</span>
+			{#if r.end === 'now'}
+				<Badge variant="success">Present</Badge>
+			{:else}
+				<span>{r.end || '—'}</span>
+			{/if}
+		</span>
 	{:else if props.field.type === 'bool' || props.field.type === 'toggle'}
 		<Badge variant={props.value ? 'success' : 'default'}>
 			{props.value ? 'Yes' : 'No'}
@@ -158,10 +169,14 @@
 {#snippet actionsCell(id: string)}
 	<div class="flex items-center justify-end gap-1">
 		{#if canUpdate}
-			<Button href="/content/{collectionSlug}/{id}" variant="ghost" size="sm">
+			<a
+				href="/content/{collectionSlug}/{id}"
+				class="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--brand-light)] hover:text-[var(--brand)]"
+				title="Edit record"
+				aria-label="Edit record"
+			>
 				<Icon name="edit" size={14} />
-				Edit
-			</Button>
+			</a>
 		{/if}
 		{#if canDelete}
 			<button
@@ -201,7 +216,7 @@
 							{#each headerRow.cells as cell (cell.id)}
 								<th
 									class="px-4 py-3 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase whitespace-nowrap {cell.id === '_actions'
-										? 'text-right'
+										? 'sticky right-0 z-10 border-l border-[var(--border)] bg-[var(--surface-alt)] text-right shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]'
 										: 'text-left'}"
 								>
 									<Render of={cell.render()} />
@@ -213,13 +228,13 @@
 				<tbody {...vm.current.tableBodyAttrs}>
 					{#each vm.current.pageRows as row (row.id)}
 						<tr
-							class="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-alt)]"
+							class="group border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-alt)]"
 						>
 							{#each row.cells as cell (cell.id)}
 								<td
 									class="px-4 py-3 text-[var(--text-primary)] {cell.id === '_actions'
-										? 'text-right'
-										: ''}"
+										? 'sticky right-0 z-10 border-l border-[var(--border)] bg-[var(--surface)] text-right shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)] transition-colors group-hover:bg-[var(--surface-alt)]'
+										: 'whitespace-nowrap'}"
 								>
 									<Render of={cell.render()} />
 								</td>

@@ -6,8 +6,7 @@
 	import { auth } from '$lib/stores/auth';
 	import ContentFilterSidebar from '$lib/features/content/ContentFilterSidebar.svelte';
 	import RecordTable from '$lib/features/content/RecordTable.svelte';
-	import Button from '$lib/shared/Button.svelte';
-	import Input from '$lib/shared/Input.svelte';
+	import { Badge, Button, EmptyState, Icon, Input, PageHeader } from '$lib/shared';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -27,6 +26,14 @@
 		searchDraft = $page.url.searchParams.get('search') ?? '';
 	});
 
+	let activeFilterCount = $derived.by(() => {
+		let count = 0;
+		for (const key of $page.url.searchParams.keys()) {
+			if (!['page', 'limit', 'search', 'sort'].includes(key)) count++;
+		}
+		return count;
+	});
+
 	let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 	function onSearchInput() {
@@ -39,6 +46,14 @@
 			u.searchParams.set('page', '1');
 			goto(u.pathname + u.search, { replaceState: true, noScroll: true });
 		}, 300);
+	}
+
+	function clearSearch() {
+		searchDraft = '';
+		const u = new URL($page.url);
+		u.searchParams.delete('search');
+		u.searchParams.set('page', '1');
+		goto(u.pathname + u.search, { replaceState: true, noScroll: true });
 	}
 
 	function navigateWithQuery(pathWithSearch: string) {
@@ -95,52 +110,92 @@
 			toast.error(err.message ?? 'Failed to delete record');
 		}
 	}
-
-	function handleNew() {
-		goto(`/content/${slug}/new`);
-	}
 </script>
 
 <svelte:head>
-	<title>{collection?.name ?? slug} Content — GoHeadless CMS</title>
+	<title>{collection?.name ?? slug} | GoHeadless CMS</title>
 </svelte:head>
 
-{#if collection}
-	<div class="gap-6 animate-fade-in flex flex-col">
-		<div class="gap-4 flex items-start justify-between">
-			<div class="gap-1 flex flex-col">
-				<div class="gap-3 flex items-center">
-					<h1 class="text-2xl font-bold" style="color: var(--text-primary)">{collection.name}</h1>
-					<span
-						class="px-2.5 py-0.5 text-xs font-medium rounded-full"
-						style="background: var(--surface-alt); color: var(--text-muted)"
-						>{total} records</span
-					>
-				</div>
-				<div class="gap-3 flex items-center">
-					<code class="text-sm font-mono" style="color: var(--text-muted)">/{collection.slug}</code>
-					<a
-						href="/collections/{slug}"
-						class="text-xs transition hover:underline"
-						style="color: var(--text-muted)">View schema →</a
-					>
-				</div>
-			</div>
-			{#if permissions().create}
-				<Button variant="primary" onclick={handleNew}>+ New Record</Button>
-			{/if}
-		</div>
+{#if !collection}
+	<EmptyState
+		icon="collections"
+		title="Collection not found"
+		description="Could not find a collection with slug &quot;{slug}&quot;."
+	>
+		<Button href="/collections" variant="outline" size="sm">Return to Collections</Button>
+	</EmptyState>
+{:else}
+	<div class="flex flex-col gap-6">
+		<PageHeader
+			title={collection.name}
+			description="Browse, filter, and manage records for /{collection.slug}."
+		>
+			{#snippet actions()}
+				<Badge variant="default">
+					{total} record{total !== 1 ? 's' : ''}
+				</Badge>
+				<Button href="/collections/{slug}/edit" variant="outline" size="sm">
+					<Icon name="edit" size={14} />
+					Edit Schema
+				</Button>
+				{#if permissions().create}
+					<Button href="/content/{slug}/new" variant="primary" size="sm">
+						<Icon name="plus" size={15} />
+						New Record
+					</Button>
+				{/if}
+			{/snippet}
+		</PageHeader>
 
-		<div class="gap-3 flex flex-col sm:flex-row sm:items-end sm:justify-between">
-			<div class="max-w-md flex-1">
+		<!-- Toolbar -->
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="relative w-full max-w-sm">
+				<Icon
+					name="search"
+					size={15}
+					class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--text-muted)]"
+				/>
 				<Input
-					label="Search"
 					placeholder="Search searchable fields…"
 					bind:value={searchDraft}
 					oninput={onSearchInput}
+					inputClass="pl-9 {searchDraft ? 'pr-8' : ''}"
 				/>
+				{#if searchDraft}
+					<button
+						type="button"
+						onclick={clearSearch}
+						aria-label="Clear search"
+						class="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+					>
+						<Icon name="x" size={13} />
+					</button>
+				{/if}
 			</div>
-			<Button variant="secondary" onclick={() => (filterOpen = true)}>Filters</Button>
+
+			<div class="flex items-center gap-2">
+				{#if sortParam}
+					<Button
+						variant="ghost"
+						size="sm"
+						onclick={() => {
+							const u = new URL($page.url);
+							u.searchParams.delete('sort');
+							goto(u.pathname + u.search, { keepFocus: true, noScroll: true });
+						}}
+					>
+						<Icon name="x" size={13} />
+						Clear sort
+					</Button>
+				{/if}
+				<Button variant="outline" size="sm" onclick={() => (filterOpen = true)}>
+					<Icon name="layers" size={14} />
+					<span>Filters</span>
+					{#if activeFilterCount > 0}
+						<Badge variant="brand">{activeFilterCount}</Badge>
+					{/if}
+				</Button>
+			</div>
 		</div>
 
 		<RecordTable
@@ -150,35 +205,37 @@
 			ondelete={handleDelete}
 			canUpdate={permissions().update}
 			canDelete={permissions().delete}
-			sortParam={sortParam}
-			onSortClick={onSortClick}
+			{sortParam}
+			{onSortClick}
 			totalCount={total}
 		/>
 
 		{#if totalPages > 1}
-			<div
-				class="gap-3 px-1 flex flex-wrap items-center justify-between text-sm"
-				style="color: var(--text-muted)"
-			>
-				<button
-					type="button"
-					class="rounded-lg px-3 py-1.5 font-medium transition disabled:opacity-40"
-					style="background: var(--surface-alt); color: var(--text-primary)"
-					disabled={pageNum <= 1}
-					onclick={() => goPage(pageNum - 1)}
-				>
-					Previous
-				</button>
-				<span>Page {pageNum} of {totalPages}</span>
-				<button
-					type="button"
-					class="rounded-lg px-3 py-1.5 font-medium transition disabled:opacity-40"
-					style="background: var(--surface-alt); color: var(--text-primary)"
-					disabled={pageNum >= totalPages}
-					onclick={() => goPage(pageNum + 1)}
-				>
-					Next
-				</button>
+			<div class="flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--text-muted)]">
+				<span class="text-xs">
+					Page <strong class="text-[var(--text-primary)]">{pageNum}</strong> of
+					<strong class="text-[var(--text-primary)]">{totalPages}</strong>
+				</span>
+				<div class="flex items-center gap-2">
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={pageNum <= 1}
+						onclick={() => goPage(pageNum - 1)}
+					>
+						<Icon name="chevron-left" size={14} />
+						Previous
+					</Button>
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={pageNum >= totalPages}
+						onclick={() => goPage(pageNum + 1)}
+					>
+						Next
+						<Icon name="chevron-right" size={14} />
+					</Button>
+				</div>
 			</div>
 		{/if}
 	</div>
