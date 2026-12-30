@@ -161,6 +161,10 @@
 		<Badge variant={props.value ? 'success' : 'default'}>
 			{props.value ? 'Yes' : 'No'}
 		</Badge>
+	{:else if props.field.type === 'richtext' && typeof props.value === 'string'}
+		<span class="block max-w-xs truncate text-[var(--text-secondary)]">
+			{props.value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() || '—'}
+		</span>
 	{:else}
 		<span class="block max-w-xs truncate">{formatValue(props.value)}</span>
 	{/if}

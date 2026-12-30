@@ -6,6 +6,7 @@ export type FieldType =
 	// Basic Input
 	| 'text'
 	| 'textarea'
+	| 'richtext'
 	| 'number'
 	| 'email'
 	| 'password'
@@ -158,6 +159,7 @@ export const FIELD_TYPE_GROUPS: FieldTypeGroup[] = [
 		types: [
 			{ value: 'text', label: 'Text', icon: 'T' },
 			{ value: 'textarea', label: 'Textarea', icon: '¶' },
+			{ value: 'richtext', label: 'Rich Text', icon: '✎' },
 			{ value: 'number', label: 'Number', icon: '#' },
 			{ value: 'email', label: 'Email', icon: '@' },
 			{ value: 'password', label: 'Password', icon: '🔒' },

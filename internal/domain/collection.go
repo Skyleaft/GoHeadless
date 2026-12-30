@@ -10,6 +10,7 @@ const (
 	// 1. Basic Input Components
 	TypeTextInput    FieldType = "text"
 	TypeTextArea     FieldType = "textarea"
+	TypeRichText     FieldType = "richtext"
 	TypeNumberInput  FieldType = "number"
 	TypeEmailInput   FieldType = "email"
 	TypePasswordInput FieldType = "password"

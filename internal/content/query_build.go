@@ -153,7 +153,7 @@ func splitCSV(s string) []string {
 
 func isStringLike(ft domain.FieldType) bool {
 	switch ft {
-	case domain.TypeTextInput, domain.TypeTextArea, domain.TypeEmailInput, domain.TypeURLInput,
+	case domain.TypeTextInput, domain.TypeTextArea, domain.TypeRichText, domain.TypeEmailInput, domain.TypeURLInput,
 		domain.TypePhoneInput, domain.TypePasswordInput, domain.TypeSelect, domain.TypeRadio,
 		domain.TypeColorPickerField:
 		return true

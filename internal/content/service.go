@@ -87,7 +87,7 @@ func (s *service) validateFields(fields []domain.Field, record domain.Record) er
 		// Basic type validation
 		validateSingleValue := func(fieldType domain.FieldType, fieldVal interface{}) error {
 			switch fieldType {
-			case domain.TypeTextInput, domain.TypeTextArea, domain.TypeEmailInput, domain.TypePasswordInput, domain.TypePhoneInput, domain.TypeURLInput, domain.TypeColorPickerField:
+			case domain.TypeTextInput, domain.TypeTextArea, domain.TypeRichText, domain.TypeEmailInput, domain.TypePasswordInput, domain.TypePhoneInput, domain.TypeURLInput, domain.TypeColorPickerField:
 				if _, ok := fieldVal.(string); !ok {
 					return fmt.Errorf("field %s must be a string", field.Key)
 				}
