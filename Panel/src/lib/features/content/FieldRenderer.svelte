@@ -6,6 +6,7 @@
 	// Sub-renderers
 	import TextField from './fields/TextField.svelte';
 	import TextAreaField from './fields/TextAreaField.svelte';
+	import RichTextField from './fields/RichTextField.svelte';
 	import NumberField from './fields/NumberField.svelte';
 	import SelectField from './fields/SelectField.svelte';
 	import DateTimeField from './fields/DateTimeField.svelte';
@@ -96,6 +97,8 @@
 			<TextField {field} bind:data={data[field.key]} />
 		{:else if field.type === 'textarea'}
 			<TextAreaField {field} bind:data={data[field.key]} />
+		{:else if field.type === 'richtext'}
+			<RichTextField {field} bind:data={data[field.key]} />
 		{:else if isNumber(field.type)}
 			<NumberField {field} bind:data={data[field.key]} />
 		{:else if isSelect(field.type)}

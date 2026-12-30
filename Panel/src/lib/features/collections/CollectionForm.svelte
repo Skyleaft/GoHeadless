@@ -84,6 +84,7 @@
 	const quickFieldTemplates: { label: string; type: FieldType; key: string; icon: IconName }[] = [
 		{ label: 'Text', type: 'text', key: 'title', icon: 'file' },
 		{ label: 'Textarea', type: 'textarea', key: 'content', icon: 'book' },
+		{ label: 'Rich Text', type: 'richtext', key: 'body', icon: 'edit' },
 		{ label: 'Number', type: 'number', key: 'count', icon: 'code' },
 		{ label: 'Toggle', type: 'toggle', key: 'published', icon: 'check' },
 		{ label: 'Date', type: 'datepicker', key: 'published_at', icon: 'dashboard' },
