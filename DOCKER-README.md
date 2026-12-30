@@ -1,18 +1,15 @@
 # Docker Setup for GoHeadless CMS
 
-This directory contains Docker configuration for running GoHeadless CMS with:
-- **Go API** - Headless CMS backend
-- **MongoDB** - Database
-- **Nginx** - Reverse proxy and static file serving for the admin panel
+This project runs GoHeadless CMS as a **single unified container** (Go API + SvelteKit static SPA) alongside **MongoDB**.
 
 ## Architecture
 
 ```
-Request → Nginx (:80) 
-           ├── / → Static files (Svelte SPA)
-           ├── /api/* → Go API (:3000)
-           ├── /docs/* → Go API (Swagger)
-           └── /uploads/* → Go API uploads
+Request → Go Fiber (:3000)
+           ├── /api/v1/* → REST API
+           ├── /docs/*   → Swagger/Scalar API Docs
+           ├── /uploads/* → Uploaded static files
+           └── /*        → SvelteKit SPA (built with Bun, served from ./web)
 ```
 
 ## Quick Start
@@ -20,19 +17,19 @@ Request → Nginx (:80)
 ### 1. Build and Start All Services
 
 ```bash
-docker-compose up --build -d
+docker compose up --build -d
 ```
 
 ### 2. Access the Application
 
 - **Admin Panel**: http://localhost:3030/
 - **API**: http://localhost:3030/api/v1/
-- **Swagger Docs**: http://localhost:3030/docs/
+- **API Docs**: http://localhost:3030/docs/
 - **MongoDB**: localhost:27017
 
 ## Environment Variables
 
-Create a `.env` file in the project root with the following variables:
+Create a `.env` file in the project root:
 
 ```env
 # Database
@@ -40,95 +37,45 @@ MONGO_ROOT_USERNAME=admin
 MONGO_ROOT_PASSWORD=your_secure_password
 DB_NAME=goheadless_cms
 
-# Ports
-MONGO_PORT=27017
+# Server & Ports
+PORT=3000             # Container internal port
 APP_PORT=3030         # Host port (external access)
-NGINX_PORT=80        # Container internal port
+MONGO_PORT=27017
+WEB_DIR=./web         # Directory containing built SvelteKit static files
 ```
+
+## Docker Build Stages
+
+The root `Dockerfile` performs a 3-stage build:
+
+1. **`frontend-builder` (`oven/bun:1-alpine`)**: Installs dependencies and builds `Panel/` with `bun run build` into `build/`.
+2. **`backend-builder` (`golang:1.26.1-alpine`)**: Compiles the Go server binary (`cmd/api/main.go`).
+3. **Runtime (`alpine:3.19`)**: Copies the Go binary and built frontend (`./web`) into a single minimal image.
 
 ## Docker Commands
 
-### Start Services
-
 ```bash
 # Start all services
-docker-compose up -d
+docker compose up -d
 
-# Start specific service
-docker-compose up -d api
-docker-compose up -d mongodb
-docker-compose up -d nginx
-```
-
-### Stop Services
-
-```bash
 # Stop all services
-docker-compose down
+docker compose down
 
 # Stop and remove volumes (WARNING: deletes data)
-docker-compose down -v
-```
+docker compose down -v
 
-### View Logs
+# View logs
+docker compose logs -f
+docker compose logs -f api
+docker compose logs -f mongodb
 
-```bash
-# All services
-docker-compose logs -f
-
-# Specific service
-docker-compose logs -f api
-docker-compose logs -f mongodb
-docker-compose logs -f nginx
-```
-
-### Rebuild
-
-```bash
-# Rebuild all services
-docker-compose build
-
-# Rebuild specific service
-docker-compose build api
-docker-compose build nginx
-```
-
-## File Structure
-
-```
-├── Dockerfile                 # Go API Dockerfile
-├── .dockerignore              # Root dockerignore
-├── docker-compose.yml         # Docker Compose configuration
-├── nginx/
-│   └── nginx.conf            # Nginx reverse proxy configuration
-└── Panel/
-    ├── Dockerfile            # Frontend development Dockerfile
-    ├── Dockerfile.nginx      # Frontend + Nginx production Dockerfile
-    └── .dockerignore         # Panel dockerignore
+# Rebuild image
+docker compose build api
 ```
 
 ## Ports
 
 | Service | Internal Port | External Port | Description |
 |---------|--------------|---------------|-------------|
-| Nginx   | 80           | 3030 (via APP_PORT) | Reverse proxy & static files |
-| Go API  | 3000         | N/A (internal) | Backend API |
-| MongoDB | 27017        | 27017 (via MONGO_PORT) | Database |
-
-### Custom Port Configuration
-
-To change the external port (e.g., 3030:80), set in your `.env`:
-```env
-APP_PORT=3030
-NGINX_PORT=80
-```
-This maps host port 3030 to container port 80.
-
-## Nginx Routing
-
-| Path | Description |
-|------|-------------|
-| `/` | Admin panel SPA (frontend) |
-| `/api/*` | Proxied to Go API |
-| `/docs/*` | Proxied to Go API (Swagger) |
-| `/uploads/*` | Proxied to Go API (uploaded files) |
+| `api`   | 3000 (`PORT`) | 3030 (`APP_PORT`) | Unified Go API + SvelteKit SPA |
+| `mongodb` | 27017 | 27017 (`MONGO_PORT`) | Database |
