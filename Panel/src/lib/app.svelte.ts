@@ -3,6 +3,7 @@ import { page } from '$app/state';
 import { goto } from '$app/navigation';
 import { auth } from '$lib/stores/auth';
 import { collectionsStore } from '$lib/stores/collections';
+import { systemSettings } from '$lib/stores/settings';
 import { getSetupStatus } from '$lib/api/auth';
 import { get } from 'svelte/store';
 
@@ -23,11 +24,8 @@ export class AppController {
 		if (this.isChecking || !browser) return;
 		this.isChecking = true;
 
-		// Reactive theme management (Now safely in an effect context during init)
-		$effect(() => {
-			const theme = localStorage.getItem('theme') ?? 'light';
-			document.documentElement.classList.toggle('dark', theme === 'dark');
-		});
+		// Load public system configuration (branding, theme color, radius)
+		await systemSettings.loadPublic();
 
 		try {
 			const currentPath = page.url.pathname;

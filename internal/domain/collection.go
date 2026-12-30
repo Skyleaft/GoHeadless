@@ -140,6 +140,7 @@ type Collection struct {
 	ID          primitive.ObjectID `bson:"_id,omitempty" json:"id,omitempty"`
 	Name        string             `bson:"name" json:"name" validate:"required"`
 	Slug        string             `bson:"slug" json:"slug" validate:"required"`
+	Group       string             `bson:"group,omitempty" json:"group,omitempty"`
 	Fields      []Field            `bson:"fields" json:"fields" validate:"required,dive"`
 	Description string             `bson:"description" json:"description"`
 	Access      *AccessControl     `bson:"access,omitempty" json:"access,omitempty"`

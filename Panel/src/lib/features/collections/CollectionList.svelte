@@ -52,12 +52,38 @@
 
 	const table = createTable<Collection>(() => collections);
 
+	let groupedCollections = $derived.by(() => {
+		const map = new Map<string, Collection[]>();
+		for (const col of collections) {
+			const g = col.group?.trim() || 'General';
+			const arr = map.get(g) ?? [];
+			arr.push(col);
+			map.set(g, arr);
+		}
+		return Array.from(map.entries()).sort(([a], [b]) => {
+			if (a === 'General') return 1;
+			if (b === 'General') return -1;
+			return a.localeCompare(b);
+		});
+	});
+
+	let showGroupHeaders = $derived(
+		groupedCollections.length > 1 ||
+			(groupedCollections.length === 1 && groupedCollections[0][0] !== 'General')
+	);
+
 	let columns = $derived([
 		table.display({
 			id: 'collection',
 			header: 'Collection',
 			cell: ({ row }) =>
 				createSnippetRender(collectionCell, row.isData() ? row.original : null)
+		}),
+		table.column({
+			id: 'group',
+			header: 'Group',
+			accessor: (c) => c.group?.trim() || 'General',
+			cell: ({ value }) => createSnippetRender(groupCell, String(value ?? 'General'))
 		}),
 		table.column({
 			id: 'fields',
@@ -108,6 +134,10 @@
 			</div>
 		</div>
 	{/if}
+{/snippet}
+
+{#snippet groupCell(group: string)}
+	<Badge variant={group === 'General' ? 'default' : 'brand'}>{group}</Badge>
 {/snippet}
 
 {#snippet fieldsCountCell(count: number)}
@@ -209,93 +239,103 @@
 		</div>
 	</div>
 {:else}
-	<div
-		in:fade={{ duration: MOTION.fast }}
-		class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
-	>
-		{#each collections as col (col.slug)}
-			<div
-				animate:flip={{ duration: MOTION.base, easing: MOTION.easeOut }}
-				in:scale={{ start: 0.96, duration: MOTION.fast, easing: MOTION.easeOut }}
-			>
-				<Card interactive padding="md" class="flex h-full flex-col">
-					<!-- Header row -->
-					<div class="flex items-start justify-between gap-3">
+	<div in:fade={{ duration: MOTION.fast }} class="flex flex-col gap-8">
+		{#each groupedCollections as [groupName, groupItems] (groupName)}
+			<section class="flex flex-col gap-3">
+				{#if showGroupHeaders}
+					<div class="flex items-center gap-2 border-b border-[var(--border)] pb-2">
+						<h2 class="text-sm font-semibold text-[var(--text-primary)]">{groupName}</h2>
+						<Badge variant="default">{groupItems.length}</Badge>
+					</div>
+				{/if}
+
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+					{#each groupItems as col (col.slug)}
 						<div
-							class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-light)] text-[var(--brand)]"
+							animate:flip={{ duration: MOTION.base, easing: MOTION.easeOut }}
+							in:scale={{ start: 0.96, duration: MOTION.fast, easing: MOTION.easeOut }}
 						>
-							<Icon name="collections" size={18} />
-						</div>
-						<div class="flex items-center gap-1">
-							<a
-								href="/collections/{col.slug}/edit"
-								class="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
-								title="Edit schema"
-								aria-label="Edit {col.name}"
-							>
-								<Icon name="edit" size={14} />
-							</a>
-							<button
-								type="button"
-								onclick={() => confirmDelete(col.slug)}
-								class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-bg)] hover:text-[var(--danger)]"
-								title="Delete collection"
-								aria-label="Delete {col.name}"
-							>
-								<Icon name="trash" size={14} />
-							</button>
-						</div>
-					</div>
+							<Card interactive padding="md" class="flex h-full flex-col">
+								<!-- Header row -->
+								<div class="flex items-start justify-between gap-3">
+									<div
+										class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-light)] text-[var(--brand)]"
+									>
+										<Icon name="collections" size={18} />
+									</div>
+									<div class="flex items-center gap-1">
+										<a
+											href="/collections/{col.slug}/edit"
+											class="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-alt)] hover:text-[var(--text-primary)]"
+											title="Edit schema"
+											aria-label="Edit {col.name}"
+										>
+											<Icon name="edit" size={14} />
+										</a>
+										<button
+											type="button"
+											onclick={() => confirmDelete(col.slug)}
+											class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-bg)] hover:text-[var(--danger)]"
+											title="Delete collection"
+											aria-label="Delete {col.name}"
+										>
+											<Icon name="trash" size={14} />
+										</button>
+									</div>
+								</div>
 
-					<!-- Title & Slug -->
-					<div class="mt-4">
-						<div class="flex items-center justify-between gap-2">
-							<h3 class="truncate text-base font-semibold text-[var(--text-primary)]">
-								{col.name}
-							</h3>
-							<Badge variant={col.access?.is_public ? 'success' : 'default'}>
-								{col.access?.is_public ? 'Public' : 'Restricted'}
-							</Badge>
-						</div>
-						<div class="mt-1 flex items-center gap-2">
-							<code class="rounded bg-[var(--surface-alt)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-								/{col.slug}
-							</code>
-							<span class="text-xs text-[var(--text-muted)]">
-								{col.fields.length} field{col.fields.length !== 1 ? 's' : ''}
-							</span>
-						</div>
-						{#if col.description}
-							<p class="mt-2 line-clamp-2 text-sm text-[var(--text-secondary)]">
-								{col.description}
-							</p>
-						{/if}
-					</div>
+								<!-- Title & Slug -->
+								<div class="mt-4">
+									<div class="flex items-center justify-between gap-2">
+										<h3 class="truncate text-base font-semibold text-[var(--text-primary)]">
+											{col.name}
+										</h3>
+										<Badge variant={col.access?.is_public ? 'success' : 'default'}>
+											{col.access?.is_public ? 'Public' : 'Restricted'}
+										</Badge>
+									</div>
+									<div class="mt-1 flex items-center gap-2">
+										<code class="rounded bg-[var(--surface-alt)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+											/{col.slug}
+										</code>
+										<span class="text-xs text-[var(--text-muted)]">
+											{col.fields.length} field{col.fields.length !== 1 ? 's' : ''}
+										</span>
+									</div>
+									{#if col.description}
+										<p class="mt-2 line-clamp-2 text-sm text-[var(--text-secondary)]">
+											{col.description}
+										</p>
+									{/if}
+								</div>
 
-					<!-- Field types preview -->
-					<div class="mt-4 flex flex-wrap gap-1.5">
-						{#each col.fields.slice(0, 4) as field}
-							<Badge type={field.type} />
-						{/each}
-						{#if col.fields.length > 4}
-							<Badge variant="default">+{col.fields.length - 4}</Badge>
-						{/if}
-						{#if col.fields.length === 0}
-							<span class="text-xs italic text-[var(--text-muted)]">No fields defined</span>
-						{/if}
-					</div>
+								<!-- Field types preview -->
+								<div class="mt-4 flex flex-wrap gap-1.5">
+									{#each col.fields.slice(0, 4) as field}
+										<Badge type={field.type} />
+									{/each}
+									{#if col.fields.length > 4}
+										<Badge variant="default">+{col.fields.length - 4}</Badge>
+									{/if}
+									{#if col.fields.length === 0}
+										<span class="text-xs italic text-[var(--text-muted)]">No fields defined</span>
+									{/if}
+								</div>
 
-					<!-- Footer -->
-					<div class="mt-auto pt-4">
-						<div class="border-t border-[var(--border)] pt-3">
-							<Button href="/content/{col.slug}" variant="outline" size="sm" class="w-full justify-between">
-								<span>Manage Content</span>
-								<Icon name="arrow-right" size={14} />
-							</Button>
+								<!-- Footer -->
+								<div class="mt-auto pt-4">
+									<div class="border-t border-[var(--border)] pt-3">
+										<Button href="/content/{col.slug}" variant="outline" size="sm" class="w-full justify-between">
+											<span>Manage Content</span>
+											<Icon name="arrow-right" size={14} />
+										</Button>
+									</div>
+								</div>
+							</Card>
 						</div>
-					</div>
-				</Card>
-			</div>
+					{/each}
+				</div>
+			</section>
 		{/each}
 	</div>
 {/if}

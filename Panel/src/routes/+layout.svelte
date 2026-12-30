@@ -4,6 +4,7 @@
 	import { fly } from 'svelte/transition';
 	import { page } from '$app/state';
 	import { app } from '$lib/app.svelte';
+	import { systemSettings } from '$lib/stores/settings';
 	import { MOTION } from '$lib/shared/motion';
 	import Sidebar from '$lib/shared/Sidebar.svelte';
 	import Topbar from '$lib/shared/Topbar.svelte';
@@ -15,12 +16,16 @@
 	let mobileMenuOpen = $state(false);
 
 	onMount(() => {
-		app.initialize();
+		app.initialize().then(() => {
+			if ($systemSettings.theme.sidebar_default_collapsed) {
+				sidebarCollapsed = true;
+			}
+		});
 	});
 </script>
 
 <svelte:head>
-	<title>GoHeadless CMS</title>
+	<title>{$systemSettings.site.site_name || 'GoHeadless'} — {$systemSettings.site.tagline || 'Admin Console'}</title>
 </svelte:head>
 
 {#if !app.isInitialLoaded && !app.isAuthPage}

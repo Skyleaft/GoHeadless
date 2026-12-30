@@ -34,7 +34,9 @@ import (
 	"GoHeadless/internal/content"
 	"GoHeadless/internal/middleware"
 	"GoHeadless/internal/platform"
+	"GoHeadless/internal/settings"
 	"GoHeadless/internal/setup"
+	"GoHeadless/internal/template"
 	"GoHeadless/internal/upload"
 
 	"github.com/gofiber/fiber/v3"
@@ -85,6 +87,7 @@ func main() {
 	collRepo := collection.NewRepository(mongoDB.Database)
 	recordRepo := content.NewRepository(mongoDB.Database)
 	authRepo := auth.NewRepository(mongoDB.Database)
+	settingsRepo := settings.NewRepository(mongoDB.Database)
 
 	if err := collRepo.EnsurePhysicalCollections(context.Background()); err != nil {
 		log.Printf("ensure physical MongoDB collections: %v", err)
@@ -96,6 +99,8 @@ func main() {
 	uploadService := upload.NewService("./uploads")
 	authService := auth.NewService(authRepo, collRepo, recordRepo)
 	setupService := setup.NewService(authRepo)
+	settingsService := settings.NewService(settingsRepo)
+	templateService := template.NewService(collRepo, recordRepo, authRepo)
 
 	// 5. Initialize Handlers
 	collHandler := collection.NewHandler(collService)
@@ -103,6 +108,8 @@ func main() {
 	uploadHandler := upload.NewHandler(uploadService)
 	authHandler := auth.NewHandler(authService)
 	setupHandler := setup.NewHandler(setupService)
+	settingsHandler := settings.NewHandler(settingsService)
+	templateHandler := template.NewHandler(templateService)
 
 	// 6. Initialize Middleware
 	rbac := middleware.NewRBACMiddleware(authService, collService)
@@ -158,6 +165,7 @@ func main() {
 	// Public Setup & Auth
 	setupHandler.Routes(api)
 	authHandler.PublicRoutes(api)
+	settingsHandler.PublicRoutes(api)
 
 	// Content routes: AuthorizeCollection handles public access check first,
 	// then authentication if needed. NOT under protected group to allow public access.
@@ -177,6 +185,8 @@ func main() {
 	// Admin-only Routes (Superadmin required)
 	adminGroup := protected.Group("/admin", rbac.RequireSuperadmin)
 	authHandler.AdminRoutes(adminGroup)
+	settingsHandler.AdminRoutes(adminGroup)
+	templateHandler.AdminRoutes(adminGroup)
 
 	// SvelteKit SSR (Bun adapter) — spawned as internal subprocess and proxied by Go
 	var ssrCmd *exec.Cmd

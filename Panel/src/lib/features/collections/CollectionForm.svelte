@@ -19,6 +19,7 @@
 
 	let name = $state(initial?.name ?? '');
 	let slug = $state(initial?.slug ?? '');
+	let group = $state(initial?.group ?? '');
 	let description = $state(initial?.description ?? '');
 	let fields = $state<(Field & { _uid: number })[]>(
 		(initial?.fields ?? []).map((f, i) => ({ ...f, _uid: i + 1 }))
@@ -148,6 +149,7 @@
 		onsubmit?.({
 			name: name.trim(),
 			slug: slug.trim(),
+			group: group.trim() || undefined,
 			description: description.trim(),
 			fields: cleanedFields,
 			access
@@ -338,6 +340,25 @@
 							</code>
 						</p>
 					{/if}
+				</div>
+
+				<div class="gap-1.5 sm:col-span-2 flex flex-col">
+					<label for="collection-group" class="text-xs font-medium text-[var(--text-primary)]">
+						Group <span class="font-normal text-[var(--text-muted)]">(optional)</span>
+					</label>
+					<input
+						id="collection-group"
+						list="collection-group-suggestions"
+						bind:value={group}
+						placeholder="e.g. Blog, E-Commerce, Marketing"
+						class="h-9 rounded-lg px-3 text-sm w-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] transition-colors placeholder:text-[var(--text-muted)] hover:border-[var(--border-strong)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 focus:outline-none"
+					/>
+					<datalist id="collection-group-suggestions">
+						<option value="Blog"></option>
+						<option value="E-Commerce"></option>
+						<option value="Marketing"></option>
+						<option value="Core"></option>
+					</datalist>
 				</div>
 
 				<div class="gap-1.5 sm:col-span-2 flex flex-col">

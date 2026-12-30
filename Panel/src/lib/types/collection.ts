@@ -127,6 +127,7 @@ export interface Collection {
 	id?: string;
 	name: string;
 	slug: string;
+	group?: string;
 	description: string;
 	fields: Field[];
 	access?: AccessControl;

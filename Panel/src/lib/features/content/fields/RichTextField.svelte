@@ -7,10 +7,10 @@
 
 	interface Props {
 		field: Field;
-		data: string;
+		data?: string;
 	}
 
-	let { field, data = $bindable('') }: Props = $props();
+	let { field, data = $bindable() }: Props = $props();
 
 	async function handleFileUpload(file: File): Promise<string> {
 		const res = await uploadApi.upload(file);
